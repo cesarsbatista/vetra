@@ -419,7 +419,7 @@ const occ=fixedOccurrence(f,month);
 if(!occ)return;
 modal('Editar valor previsto · '+f.name,'<form id="v2-fixed-month-form" data-fixed="'+esc(id)+'" data-month="'+esc(month)+'">'+
 '<p class="v2-help">Altere apenas o valor de '+monthTitle(month)+'. Os valores dos demais meses e o valor padrão da despesa fixa serão preservados.</p>'+
-field('Valor do mês (R$)','amount',entry.amount??f.amount,'number','required min="0" step="0.01"')+
+'<label class="v2-field">Valor do mês (R$)<input name="amount" type="text" inputmode="decimal" autocomplete="off" required value="'+esc(Number(entry.amount??f.amount).toFixed(2).replace('.',','))+'" placeholder="0,00"></label>'+
 '<p class="v2-help">Situação atual: '+(entry.paid?'Pago':'Previsto')+'. A alteração não confirma nem cancela pagamentos.</p>'+
 '<button class="v2-primary">Salvar valor do mês</button></form>');
 }
@@ -762,8 +762,10 @@ db.investments=db.investments.map(x=>x.id===id?{...x,snapshots:{...(x.snapshots|
 }
 if(f.id==='v2-fixed-month-form'){
 const id=f.dataset.fixed,m=f.dataset.month;
-const amount=Number(v.get('amount'));
-if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(m)||!Number.isFinite(amount)||amount<0)return alert('Informe um valor válido para o mês.');
+const raw=String(v.get('amount')||'').trim().replace(/\s/g,'');
+const normalized=raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw;
+const amount=Number(normalized);
+if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||!raw||!Number.isFinite(amount)||amount<0||!/^\d+(?:\.\d{1,2})?$/.test(normalized))return alert('Informe um valor válido, como 181,37.');
 const fixed=db.fixed.find(x=>x.id===id);
 if(!fixed||!fixedOccurrence(fixed,m))return alert('Despesa fixa não encontrada nesse mês.');
 db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[m]:{...(x.payments?.[m]||{}),amount:Math.round(amount*100)/100}}}:x);
