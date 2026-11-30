@@ -305,3 +305,19 @@ body{min-height:100dvh}button,input,select,textarea{font:inherit}
 .v2-forecast-column .v2-forecast-row b{margin-left:auto;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .v2-forecast-column .v2-forecast-row:last-of-type{border-bottom:none}
 @media(max-width:760px){.v2-forecast-columns{grid-template-columns:1fr;gap:12px}.v2-forecast-column{padding:0 14px 8px}.v2-forecast-column .v2-forecast-row b{font-size:13px}}
+
+/* Compactar a lista completa de previsões sem perder legibilidade */
+.v2-forecast-column{padding:0 13px 6px}
+.v2-forecast-column-header{padding:13px 0 9px}
+.v2-forecast-column-header h4{font-size:13px}
+.v2-forecast-column-header strong{font-size:16px}
+.v2-forecast-column .v2-forecast-row{padding:9px 0;gap:8px}
+.v2-forecast-column .v2-item-main strong{font-size:12px;line-height:1.25}
+.v2-forecast-column .v2-item-main small{font-size:10px;line-height:1.3}
+.v2-forecast-column .v2-forecast-row b{font-size:11px}
+.v2-forecast-column .v2-forecast-sign{width:29px;height:29px;min-width:29px;min-height:29px;flex-basis:29px;font-size:14px;border-radius:9px}
+@media(max-width:760px){
+ .v2-forecast-column{padding:0 12px 6px}
+ .v2-forecast-column .v2-forecast-row{padding:10px 0}
+ .v2-forecast-column .v2-forecast-row b{font-size:12px}
+}
