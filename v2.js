@@ -152,50 +152,88 @@ return {its,inc,out,cardDue,cardPending,cardPaymentActual,internalCredit,fixed,f
 net:inc+internalCredit-out-cardPaymentActual-fixedActual-invActual,
 projected:plannedIncome+internalCredit-plannedOut-cardPaymentActual-cardPending-fixedPlan-invPlan};
 }
-function forecastRow({title,detail,date,amount,kind}){
-return '<div class="v2-forecast-row"><span class="v2-forecast-sign '+(kind==='income'?'v2-forecast-sign--income':'v2-forecast-sign--expense')+'">'+(kind==='income'?'+':'−')+'</span>'+
-'<div class="v2-item-main"><strong>'+esc(title)+'</strong><small>'+esc(detail)+' · '+esc(date)+'</small></div>'+
-'<b>'+CM(amount)+'</b></div>';
+/* Visão única do mês: cada compromisso entra uma só vez, independentemente do estado.
+   Compras no cartão são detalhadas na página Cartões; aqui aparece apenas
+   a obrigação da fatura para não duplicar o total de saídas. */
+function unifiedMonthlyEntries(s){
+ const items=forMonth(s),records=[];
+ for(const x of items){
+  if(x.type==='receita'){
+   records.push({id:x.id,kind:'income',title:x.origin||x.description||'Receita',detail:x.category||'Receita',date:x.date,
+    amount:Number(x.amount||0),state:x.status==='realizado'?'confirmed':'pending',action:'item'});
+  }else if(spent(x)&&!isCardTransaction(x)&&x.operationRole!=='custo_financeiro'){
+   records.push({id:x.id,kind:'expense',title:x.description||'Despesa',detail:x.category||'Despesa variável',date:x.date,
+    amount:Number(x.amount||0),state:x.status==='realizado'?'confirmed':'pending',action:'item'});
+  }
+ }
+ for(const f of fixedForMonth(s)){
+  records.push({id:f.id,kind:'expense',title:f.description,detail:'Despesa fixa · '+(f.category||'Outros'),date:f.date,
+   amount:f.amount,state:f.paid?'confirmed':'pending',action:'fixed',term:f.source.termCount?f.paymentNumber+'/'+f.source.termCount:''});
+ }
+ for(const card of db.cards){
+  const bill=cardBillItems(s,card.id);
+  if(!bill.length)continue;
+  const total=sum(bill);
+  const paid=cardPayments().filter(p=>p.cardId===card.id&&p.invoiceMonth===s&&p.status==='pago').reduce((v,p)=>v+Number(p.amount||0),0);
+  const fullyPaid=paid>=total-0.005;
+  records.push({id:card.id,kind:'expense',title:'Fatura · '+(card.nickname||card.name),
+   detail:'Cartão de crédito · '+bill.length+' lançamentos',date:monthDate(s,Number(card.due)||7),
+   amount:total,state:fullyPaid?'confirmed':paid>0?'partial':'unconfirmed',paid,action:'card'});
+ }
+ return records.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title,'pt-BR'));
 }
-function forecastPanel(a){
-const fixedPending=a.fixed.filter(f=>!f.paid);
-const pendingItems=a.its.filter(x=>x.status!=='realizado'&&(x.type==='receita'||(spent(x)&&!isCardTransaction(x))));
-const entries=[
-...pendingItems.map(x=>({title:x.origin||x.description||'Sem descrição',detail:x.type==='receita'?'Receita prevista':x.cardId?'Compra no cartão':'Despesa variável prevista',date:x.date,amount:Number(x.amount)||0,kind:x.type==='receita'?'income':'expense'})),
-...fixedPending.map(x=>({title:x.description,detail:'Despesa fixa · '+esc(x.category||'Outros'),date:x.date,amount:x.amount,kind:'expense'}))
-].sort((x,y)=>x.date.localeCompare(y.date));
-const forecastNet=a.incomePending-a.variablePending-a.fixedPending-a.cardPending-a.invPending;
-return '<section class="v2-forecast v2-panel" aria-label="Previsões do mês">'+
-'<div class="v2-panel-top"><div><h2>Previsto para '+monthTitle(month)+'</h2><p class="v2-sub">Valores pendentes, ainda não realizados</p></div>'+pill(entries.length+' '+(entries.length===1?'compromisso':'registros'))+'</div>'+
-'<div class="v2-forecast-grid">'+
-[['Receitas a receber',a.incomePending,'income'],['Despesas variáveis previstas',a.variablePending,'expense'],['Faturas a vencer',a.cardPending,'expense'],['Despesas fixas a pagar',a.fixedPending,'expense'],['Saldo das previsões pendentes',forecastNet,'balance']].map(([label,value,kind])=>
-'<div class="v2-forecast-kpi'+(kind==='balance'&&value<0?' v2-balance-negative':'')+'"><small>'+label+'</small><strong>'+CM(value)+'</strong>'+(kind==='balance'?'<span>Inclui aportes e resgates previstos</span>':'')+'</div>').join('')+
-'</div>'+
-'<div class="v2-forecast-explainer"><span>Já realizado: <b>'+CM(a.net)+'</b></span><span>Movimentos pendentes: <b>'+CM(forecastNet)+'</b></span><span>Saldo projetado: <b>'+CM(a.projected)+'</b></span></div>'+
-'<div class="v2-panel-top v2-forecast-list-title"><h3>Próximos lançamentos previstos</h3>'+action('Ver lançamentos','transactions',true)+'</div>'+
-'<div class="v2-forecast-columns">'+
-[['Entradas','income'],['Saídas','expense']].map(([heading,kind])=>{
-const group=entries.filter(x=>x.kind===kind);
-const total=group.reduce((sum,x)=>sum+Number(x.amount||0),0);
-return '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+heading+' previstas">'+
-'<div class="v2-forecast-column-header"><div><h4>'+heading+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total)+'</strong></div>'+
-(group.length?group.map(forecastRow).join(''):'<p class="v2-empty">Nenhuma '+(kind==='income'?'entrada':'saída')+' prevista neste mês.</p>')+
-'</section>';
-}).join('')+
-'</div>'+
-'</section>';
+function unifiedStateLabel(x){
+ if(x.state==='confirmed')return 'Confirmado';
+ if(x.state==='partial')return 'Parcial';
+ if(x.state==='unconfirmed')return 'Pagamento não confirmado';
+ return x.date<today()?'Não confirmado':'Previsto';
+}
+function unifiedMonthlyRow(x){
+ const status=unifiedStateLabel(x),kind=x.kind==='income'?'income':'expense';
+ const detail=x.detail+(x.term?' · Parcela '+x.term:'')+' · '+x.date;
+ const click=x.action==='item'?' data-edit-item="'+esc(x.id)+'"':x.action==='fixed'?' data-action="editFixedMonth:'+esc(x.id)+'"':x.action==='card'?' data-action="openCardInvoice:'+esc(x.id)+'"':'';
+ return '<div class="v2-unified-row">'+
+ '<span class="v2-forecast-sign v2-forecast-sign--'+kind+'">'+(kind==='income'?'+':'−')+'</span>'+
+ '<div class="v2-item-main"><strong>'+esc(x.title)+'</strong><small>'+esc(detail)+'</small></div>'+
+ '<div class="v2-unified-end"><b>'+CM(x.amount)+'</b><small class="v2-unified-state v2-unified-state--'+x.state+'">'+status+'</small></div>'+
+ (click?'<button class="v2-unified-edit" type="button"'+click+' aria-label="Abrir '+esc(x.title)+'">›</button>':'')+
+ '</div>';
+}
+function unifiedMonthPanel(){
+ const records=unifiedMonthlyEntries(month);
+ const incoming=records.filter(x=>x.kind==='income'),outgoing=records.filter(x=>x.kind==='expense');
+ const total=arr=>arr.reduce((v,x)=>v+Number(x.amount||0),0);
+ const incomeTotal=total(incoming),expenseTotal=total(outgoing),balance=incomeTotal-expenseTotal;
+ const confirmed=records.filter(x=>x.state==='confirmed').length,remaining=records.length-confirmed;
+ const renderGroup=(name,kind,group)=>
+ '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+name+' do mês">'+
+ '<div class="v2-forecast-column-header"><div><h4>'+name+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total(group))+'</strong></div>'+
+ (group.length?group.map(unifiedMonthlyRow).join(''):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+
+ '</section>';
+ return '<section class="v2-forecast v2-panel" aria-label="Movimentações do mês">'+
+ '<div class="v2-panel-top"><div><h2>Movimentações de '+monthTitle(month)+'</h2><p class="v2-sub">Um único controle. Valores confirmados e pendentes aparecem juntos.</p></div>'+
+ '<span class="v2-unified-counter">'+confirmed+' confirmados · '+remaining+' a confirmar</span></div>'+
+ '<div class="v2-unified-totals"><div><small>Entradas do mês</small><strong>'+CM(incomeTotal)+'</strong></div>'+
+ '<div><small>Saídas e faturas do mês</small><strong>'+CM(expenseTotal)+'</strong></div>'+
+ '<div class="'+(balance<0?'v2-unified-negative':'')+'"><small>Resultado estimado do mês</small><strong>'+CM(balance)+'</strong></div></div>'+
+ '<p class="v2-unified-note">Valores a confirmar estão incluídos no resultado estimado. Compras de cartão são agrupadas na fatura, sem duplicar o consumo. Transferências internas não são receitas.</p>'+
+ '<div class="v2-forecast-columns">'+renderGroup('Entradas','income',incoming)+renderGroup('Saídas','expense',outgoing)+'</div>'+
+ '</section>';
 }
 function home(){
-const a=monthly(),invest=investmentTotals(),categories={};
-db.items.filter(x=>spent(x)&&purchaseMonth(x)===month).forEach(x=>{const k=x.category||'Outros';categories[k]=(categories[k]||0)+Number(x.amount||0)});
-return banner('Visão geral','Seu controle financeiro pessoal e familiar')+monthBar()+
-'<div class="v2-overview"><div class="v2-hero'+(a.net<0?' v2-balance-negative':'')+'"><small>Fluxo de caixa confirmado do mês</small><strong>'+CM(a.net)+'</strong><span>Projeção para o mês '+CM(a.projected)+'</span></div>'+
-[['Receitas recebidas',a.inc],['Saídas diretas confirmadas',a.out],['Faturas pagas (confirmadas)',a.cardPaymentActual],['Faturas com vencimento no mês',a.cardDue],['Despesas fixas pagas',a.fixedActual],['Patrimônio investido',invest.total]].map(([t,v])=>'<div class="v2-kpi"><small>'+t+'</small><strong>'+CM(v)+'</strong></div>').join('')+'</div>'+
-forecastPanel(a)+
-'<div class="v2-columns"><section class="v2-panel"><div class="v2-panel-top"><h2>Despesas por categoria</h2>'+pill(monthTitle(month))+'</div>'+
-(Object.entries(categories).length?Object.entries(categories).sort((a,b)=>b[1]-a[1]).map(([key,value])=>'<div class="v2-metric"><span>'+esc(key)+'</span><b>'+CM(value)+'</b></div>').join(''):'<p class="v2-empty">Ainda não há despesas variáveis registradas.</p>')+'</section>'+
-'<section class="v2-panel"><div class="v2-panel-top"><h2>Próximos compromissos fixos</h2>'+action('Ver planejamento','planning',true)+'</div>'+
-(a.fixed.length?a.fixed.slice(0,6).map(f=>'<div class="v2-metric"><span>'+esc(f.description)+' · Dia '+esc(f.source.due)+(f.paid?' · Pago':f.date<today()?' · Atrasado':' · Previsto')+'</span><b>'+CM(f.amount)+'</b></div>').join(''):'<p class="v2-empty">Nenhuma despesa fixa cadastrada.</p>')+'</section></div>';
+ const a=monthly(),invest=investmentTotals(),categories={};
+ db.items.filter(x=>spent(x)&&purchaseMonth(x)===month).forEach(x=>{const k=x.category||'Outros';categories[k]=(categories[k]||0)+Number(x.amount||0)});
+ const rows=unifiedMonthlyEntries(month);
+ const inc=rows.filter(x=>x.kind==='income').reduce((n,x)=>n+x.amount,0);
+ const out=rows.filter(x=>x.kind==='expense').reduce((n,x)=>n+x.amount,0);
+ return banner('Visão geral','Entradas e saídas em um só controle mensal')+monthBar()+
+ '<div class="v2-overview"><div class="v2-hero'+(inc-out<0?' v2-balance-negative':'')+'"><small>Resultado estimado de '+monthTitle(month)+'</small><strong>'+CM(inc-out)+'</strong><span>Inclui registros confirmados e valores ainda previstos ou não confirmados.</span></div>'+
+ [['Entradas do mês',inc],['Saídas e faturas do mês',out],['Caixa confirmado',a.net],['Patrimônio investido',invest.total]].map(([t,v])=>'<div class="v2-kpi"><small>'+t+'</small><strong>'+CM(v)+'</strong></div>').join('')+'</div>'+
+ unifiedMonthPanel()+
+ '<div class="v2-columns"><section class="v2-panel"><div class="v2-panel-top"><h2>Consumo por categoria</h2>'+pill(monthTitle(month))+'</div>'+
+ (Object.entries(categories).length?Object.entries(categories).sort((a,b)=>b[1]-a[1]).map(([key,value])=>'<div class="v2-metric"><span>'+esc(key)+'</span><b>'+CM(value)+'</b></div>').join(''):'<p class="v2-empty">Ainda não há despesas variáveis registradas.</p>')+'</section>'+
+ '<section class="v2-panel"><div class="v2-panel-top"><h2>Despesas fixas do mês</h2>'+action('Gerenciar valores','planning',true)+'</div>'+
+ (a.fixed.length?a.fixed.map(f=>'<div class="v2-metric"><span>'+esc(f.description)+' · '+(f.paid?'Confirmado':'Não confirmado')+'</span><b>'+CM(f.amount)+'</b></div>').join(''):'<p class="v2-empty">Nenhuma despesa fixa cadastrada.</p>')+'</section></div>';
 }
 function itemLabel(x){return x.type==='receita'?(x.origin||x.description):(x.description||'Sem descrição')}
 function itemRow(x){
@@ -204,9 +242,8 @@ const desc=itemLabel(x)+(x.installmentNo?' · '+x.installmentNo+'/'+x.installmen
 return '<div class="v2-item"><div class="v2-item-main"><strong>'+esc(desc)+'</strong><small>'+esc(x.category||'Outros')+' · '+esc(x.date)+' · '+esc(method)+(card?' · '+esc(card.nickname||card.name):'')+'</small></div><b class="'+(x.type==='receita'?'v2-positive':'')+'">'+(x.type==='receita'?'+ ':'− ')+CM(x.amount)+'</b><button class="v2-icon" data-edit-item="'+esc(x.id)+'" aria-label="Editar lançamento">✎</button></div>';
 }
 function transactions(){
-const list=forMonth(month).slice().sort((a,b)=>b.date.localeCompare(a.date));
-return banner('Lançamentos','Histórico de entradas e despesas')+monthBar()+
-'<div class="v2-panel">'+(list.length?list.map(itemRow).join(''):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+'</div>';
+return banner('Lançamentos','Todas as movimentações em um único histórico mensal')+monthBar()+unifiedMonthPanel()+
+'<p class="v2-help">Para conferir as compras individuais incluídas nas faturas, utilize a página Cartões. O valor da fatura aparece uma única vez nas saídas.</p>';
 }
 function creditFirstMonth(date,card){
 const buy=ym(date),closing=Number(card?.closing)||10,day=Number(String(date).slice(8));
@@ -592,6 +629,7 @@ if(action==='prevMonth'||action==='nextMonth'){month=addMonth(month,action==='pr
 if(action==='closeModal'){closeModal();return}
 if(action==='planning'){page='planejamento';section='fixas';render();return}
 if(action==='transactions'){go('lancamentos');return}
+if(action.startsWith('openCardInvoice:')){page='cartoes';render();return}
 if(action==='newCard'){openCard(null);return}
 if(action==='resetCardColor'){
 const form=document.getElementById('v2-card-form');if(!form)return;
