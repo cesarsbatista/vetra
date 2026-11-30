@@ -323,7 +323,7 @@ return banner('Planejamento','Orçamento e despesas fixas')+monthBar()+
 (section==='orcamento'?'<div class="v2-panel"><h2>Meta mensal</h2><form id="v2-budget">'+field('Limite de despesas (R$)','amount',db.budgets[month]??'','number','min="0" step="0.01" required')+'<button class="v2-primary">Salvar orçamento</button></form><p class="v2-help">A meta e a projeção são atualizadas com suas despesas variáveis e compromissos fixos.</p></div>':
 '<div class="v2-toolbar">'+action('＋ Adicionar despesa fixa','newFixed')+'</div>'+
 '<div class="v2-panel"><h2>Compromissos de '+monthTitle(month)+'</h2>'+
-(list.map(f=>'<div class="v2-item"><div class="v2-item-main"><strong>'+esc(f.description)+'</strong><small>'+esc(f.category)+' · Dia '+esc(f.source.due)+(f.source.termCount?' · Parcela '+f.paymentNumber+'/'+f.source.termCount:'')+' · '+(f.paid?'Pago':f.date<today()?'Atrasado':'Previsto')+'</small></div><b>'+CM(f.amount)+'</b><button class="v2-secondary" data-action="payFixed:'+f.id+'">'+(f.paid?'Revisar':'Pagar')+'</button></div>').join('')||'<p class="v2-empty">Sem compromissos fixos neste mês.</p>')+'</div>'+
+(list.map(f=>'<div class="v2-item"><div class="v2-item-main"><strong>'+esc(f.description)+'</strong><small>'+esc(f.category)+' · Dia '+esc(f.source.due)+(f.source.termCount?' · Parcela '+f.paymentNumber+'/'+f.source.termCount:'')+' · '+(f.paid?'Pago':f.date<today()?'Atrasado':'Previsto')+'</small></div><b>'+CM(f.amount)+'</b><button class="v2-secondary" data-action="editFixedMonth:'+f.id+'">Editar valor</button><button class="v2-secondary" data-action="payFixed:'+f.id+'">'+(f.paid?'Revisar':'Pagar')+'</button></div>').join('')||'<p class="v2-empty">Sem compromissos fixos neste mês.</p>')+'</div>'+
 '<details class="v2-panel v2-collapsible"><summary><span>Despesas cadastradas</span><span class="v2-collapse-meta">'+db.fixed.length+' '+(db.fixed.length===1?'despesa':'despesas')+' <span aria-hidden="true" class="v2-collapse-arrow">⌄</span></span></summary><div class="v2-collapsible-body">'+(db.fixed.length?db.fixed.map(x=>'<div class="v2-item"><div class="v2-item-main"><strong>'+esc(x.name)+'</strong><small>'+esc(x.category)+' · '+(x.active?'Ativa':'Suspensa')+'</small></div><b>'+CM(x.amount)+'</b><button data-action="editFixed:'+x.id+'" class="v2-secondary">Editar</button></div>').join(''):'<p class="v2-empty">Nenhuma despesa fixa cadastrada.</p>')+'</div></details>');
 }
 function settings(){
@@ -411,6 +411,17 @@ field('Saldo final de '+monthTitle(month)+' (R$)','balance',entry.balance??'','n
 field('Aportes do mês (R$)','contribution',entry.contribution||0,'number','min="0" step="0.01" required')+
 field('Resgates do mês (R$)','withdrawal',entry.withdrawal||0,'number','min="0" step="0.01" required')+
 '<button class="v2-primary">Salvar atualização</button></form>');
+}
+function editFixedMonth(id){
+const f=db.fixed.find(x=>x.id===id);if(!f)return;
+const entry=f.payments?.[month]||{};
+const occ=fixedOccurrence(f,month);
+if(!occ)return;
+modal('Editar valor previsto · '+f.name,'<form id="v2-fixed-month-form" data-fixed="'+esc(id)+'" data-month="'+esc(month)+'">'+
+'<p class="v2-help">Altere apenas o valor de '+monthTitle(month)+'. Os valores dos demais meses e o valor padrão da despesa fixa serão preservados.</p>'+
+field('Valor do mês (R$)','amount',entry.amount??f.amount,'number','required min="0" step="0.01"')+
+'<p class="v2-help">Situação atual: '+(entry.paid?'Pago':'Previsto')+'. A alteração não confirma nem cancela pagamentos.</p>'+
+'<button class="v2-primary">Salvar valor do mês</button></form>');
 }
 function payFixed(id){const f=db.fixed.find(x=>x.id===id);if(!f)return;const paid=f.payments?.[month]||{};
 modal('Pagamento · '+f.name,'<form id="v2-pay-form" data-fixed="'+esc(id)+'">'+
@@ -623,6 +634,7 @@ if(confirm('Excluir conta bancária?')){db.accounts=db.accounts.filter(x=>x.id!=
 }
 if(cmd==='editFixed'){openFixed(id);return}
 if(cmd==='removeFixed'){if(confirm('Excluir essa despesa fixa e seu histórico mensal?')){db.fixed=db.fixed.filter(x=>x.id!==id);closeModal();write()}return}
+if(cmd==='editFixedMonth'){editFixedMonth(id);return}
 if(cmd==='payFixed'){payFixed(id);return}
 if(cmd==='editInvestment'){openInvestment(id);return}
 if(cmd==='updateInvestment'){updateInvestment(id);return}
@@ -748,9 +760,21 @@ if(f.id==='v2-snapshot-form'){
 const id=f.dataset.investment;
 db.investments=db.investments.map(x=>x.id===id?{...x,snapshots:{...(x.snapshots||{}),[month]:{balance:Number(v.get('balance')),contribution:Number(v.get('contribution')),withdrawal:Number(v.get('withdrawal'))}}}:x);closeModal();write();return;
 }
+if(f.id==='v2-fixed-month-form'){
+const id=f.dataset.fixed,m=f.dataset.month;
+const amount=Number(v.get('amount'));
+if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(m)||!Number.isFinite(amount)||amount<0)return alert('Informe um valor válido para o mês.');
+const fixed=db.fixed.find(x=>x.id===id);
+if(!fixed||!fixedOccurrence(fixed,m))return alert('Despesa fixa não encontrada nesse mês.');
+db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[m]:{...(x.payments?.[m]||{}),amount:Math.round(amount*100)/100}}}:x);
+closeModal();write();return;
+}
 if(f.id==='v2-pay-form'){
 const id=f.dataset.fixed;
-db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[month]:{amount:Number(v.get('amount')),date:String(v.get('date')),paid:v.has('paid')}}}:x);closeModal();write();
+const amount=Number(v.get('amount'));
+if(!Number.isFinite(amount)||amount<0)return alert('Informe um valor válido.');
+const old=db.fixed.find(x=>x.id===id)?.payments?.[month]||{};
+db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[month]:{...old,amount:Math.round(amount*100)/100,date:String(v.get('date')),paid:v.has('paid')}}}:x);closeModal();write();
 }
 });
 window.VETRA_APP={get:()=>structuredClone(db),replace:(data,store=false)=>{db=normalize(data);if(store&&!window.VETRA_CLOUD?.house)localStorage.setItem(KEY,JSON.stringify(db));render()},render};
