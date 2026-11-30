@@ -173,8 +173,17 @@ return '<section class="v2-forecast v2-panel" aria-label="Previsões do mês">'+
 '</div>'+
 '<div class="v2-forecast-explainer"><span>Já realizado: <b>'+CM(a.net)+'</b></span><span>Movimentos pendentes: <b>'+CM(forecastNet)+'</b></span><span>Saldo projetado: <b>'+CM(a.projected)+'</b></span></div>'+
 '<div class="v2-panel-top v2-forecast-list-title"><h3>Próximos lançamentos previstos</h3>'+action('Ver lançamentos','transactions',true)+'</div>'+
-(entries.length?entries.slice(0,8).map(forecastRow).join(''):'<p class="v2-empty">Nenhum lançamento pendente neste mês.</p>')+
-(entries.length>8?'<p class="v2-help">Exibindo os oito primeiros de '+entries.length+' registros pendentes.</p>':'')+
+'<div class="v2-forecast-columns">'+
+[['Entradas','income'],['Saídas','expense']].map(([heading,kind])=>{
+const group=entries.filter(x=>x.kind===kind);
+const total=group.reduce((sum,x)=>sum+Number(x.amount||0),0);
+return '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+heading+' previstas">'+
+'<div class="v2-forecast-column-header"><div><h4>'+heading+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total)+'</strong></div>'+
+(group.length?group.slice(0,8).map(forecastRow).join(''):'<p class="v2-empty">Nenhuma '+(kind==='income'?'entrada':'saída')+' prevista neste mês.</p>')+
+(group.length>8?'<p class="v2-help">Exibindo 8 de '+group.length+' lançamentos. Veja os demais em Lançamentos.</p>':'')+
+'</section>';
+}).join('')+
+'</div>'+
 '</section>';
 }
 function home(){
