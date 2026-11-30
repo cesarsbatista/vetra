@@ -280,7 +280,7 @@ return banner(editItem?'Editar lançamento':'Novo lançamento','Registre suas mo
 field('Valor total (R$)','amount',x.installmentGroup&&x.installmentCount?(x.purchaseTotal??db.items.filter(i=>i.installmentGroup===x.installmentGroup).reduce((v,i)=>v+Number(i.amount),0)):x.amount??'','number','min="0.01" step="0.01" required')+
 field(descriptionLabel,'description',x.origin||x.description||'','text','required maxlength="100"')+
 select('Categoria','category',categories,categories.includes(x.category)?x.category:categories[0])+
-'<div class="v2-two">'+field('Data','date',x.purchaseDate||x.date||today(),'date','required')+select('Situação','status',['previsto','confirmado','realizado'],x.status||(isExpense&&payment==='Crédito'?'previsto':'realizado'))+'</div>'+
+'<div class="v2-two">'+field('Data','date',x.purchaseDate||x.date||today(),'date','required')+'<label class="v2-field">Situação<select name="status">'+[['previsto','Previsto'],['confirmado','Confirmado'],['realizado','Pago']].map(([value,label])=>'<option value="'+value+'" '+((x.status||(isExpense&&payment==='Crédito'?'previsto':'realizado'))===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+'</div>'+
 '<label class="v2-field">Observações<textarea name="notes">'+esc(x.notes||'')+'</textarea></label>'+
 '<div class="v2-buttons"><button type="submit" class="v2-primary">Salvar lançamento</button>'+(editItem?'<button type="button" class="v2-secondary v2-danger" data-action="deleteItem">Excluir</button>':'')+'</div>'+
 (isExpense&&payment==='Crédito'?'<p class="v2-help">Compras parceladas são lançadas nas faturas mensais correspondentes. O valor total é dividido sem duplicar despesas.</p>':'')+
