@@ -345,3 +345,14 @@ body{min-height:100dvh}button,input,select,textarea{font:inherit}
 .v2-unified-edit{width:23px;height:28px;flex:0 0 23px;border:0;background:transparent;border-radius:8px;font-size:22px;color:#909090;padding:0}
 .v2-unified-edit:hover,.v2-unified-edit:focus-visible{background:#f1f1f1;color:#333}
 @media(max-width:760px){.v2-unified-totals{grid-template-columns:1fr 1fr;gap:8px}.v2-unified-totals>div:last-child{grid-column:1/-1}.v2-unified-row .v2-item-main strong{font-size:12px}.v2-unified-end{min-width:75px}}
+
+/* Estados financeiros: previsto (amarelo), confirmado (azul), pago (verde) */
+.v2-unified-state--planned{background:#fff3cf;color:#8b6418;border:1px solid #f1dfaa}
+.v2-unified-state--confirmed{background:#e6f0ff;color:#285e9c;border:1px solid #c9ddf7}
+.v2-unified-state--paid{background:#e6f5eb;color:#267247;border:1px solid #c8e5d0}
+.v2-unified-legend{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.v2-unified-legend span{display:inline-flex;align-items:center;border-radius:9px;font-size:10px;font-weight:650;padding:6px 9px;white-space:nowrap}
+.v2-unified-legend--planned{background:#fff3cf;color:#8b6418;border:1px solid #f1dfaa}
+.v2-unified-legend--confirmed{background:#e6f0ff;color:#285e9c;border:1px solid #c9ddf7}
+.v2-unified-legend--paid{background:#e6f5eb;color:#267247;border:1px solid #c8e5d0}
+@media(max-width:760px){.v2-unified-legend{justify-content:flex-start;gap:5px}.v2-unified-legend span{font-size:10px;padding:5px 7px}}
