@@ -179,8 +179,7 @@ const group=entries.filter(x=>x.kind===kind);
 const total=group.reduce((sum,x)=>sum+Number(x.amount||0),0);
 return '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+heading+' previstas">'+
 '<div class="v2-forecast-column-header"><div><h4>'+heading+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total)+'</strong></div>'+
-(group.length?group.slice(0,8).map(forecastRow).join(''):'<p class="v2-empty">Nenhuma '+(kind==='income'?'entrada':'saída')+' prevista neste mês.</p>')+
-(group.length>8?'<p class="v2-help">Exibindo 8 de '+group.length+' lançamentos. Veja os demais em Lançamentos.</p>':'')+
+(group.length?group.map(forecastRow).join(''):'<p class="v2-empty">Nenhuma '+(kind==='income'?'entrada':'saída')+' prevista neste mês.</p>')+
 '</section>';
 }).join('')+
 '</div>'+
