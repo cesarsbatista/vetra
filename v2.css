@@ -321,3 +321,27 @@ body{min-height:100dvh}button,input,select,textarea{font:inherit}
  .v2-forecast-column .v2-forecast-row{padding:10px 0}
  .v2-forecast-column .v2-forecast-row b{font-size:12px}
 }
+
+/* Visão mensal unificada: um lançamento e um estado, sem listas duplicadas */
+.v2-unified-counter{font-size:11px;font-weight:600;color:#777;background:#f5f5f5;border:1px solid #ececec;border-radius:20px;padding:7px 10px}
+.v2-unified-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 10px}
+.v2-unified-totals>div{border:1px solid #ededed;border-radius:12px;background:#fafafa;padding:13px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.v2-unified-totals small{font-size:11px;color:#777;line-height:1.4}
+.v2-unified-totals strong{font-size:clamp(15px,1.8vw,21px);color:#222;overflow-wrap:anywhere}
+.v2-unified-totals>div.v2-unified-negative{background:#faecee}
+.v2-unified-totals>div.v2-unified-negative strong{color:#873943}
+.v2-unified-note{font-size:11px;color:#777;line-height:1.6;margin:8px 0 16px}
+.v2-forecast-column .v2-unified-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #ededed;min-width:0}
+.v2-forecast-column .v2-unified-row:last-child{border-bottom:0}
+.v2-unified-row .v2-item-main{min-width:0;flex:1}
+.v2-unified-row .v2-item-main strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.v2-unified-row .v2-item-main small{display:block;color:#888;font-size:10px;line-height:1.3;margin-top:3px}
+.v2-unified-end{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:76px}
+.v2-unified-end b{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#222}
+.v2-unified-state{font-size:9px;font-weight:600;letter-spacing:.01em;color:#787878;background:#f3f3f3;border-radius:8px;padding:3px 6px;white-space:nowrap}
+.v2-unified-state--confirmed{background:#edf5ef;color:#46765b}
+.v2-unified-state--partial{background:#fff3e4;color:#94692b}
+.v2-unified-state--unconfirmed,.v2-unified-state--pending{background:#f5f5f5;color:#777}
+.v2-unified-edit{width:23px;height:28px;flex:0 0 23px;border:0;background:transparent;border-radius:8px;font-size:22px;color:#909090;padding:0}
+.v2-unified-edit:hover,.v2-unified-edit:focus-visible{background:#f1f1f1;color:#333}
+@media(max-width:760px){.v2-unified-totals{grid-template-columns:1fr 1fr;gap:8px}.v2-unified-totals>div:last-child{grid-column:1/-1}.v2-unified-row .v2-item-main strong{font-size:12px}.v2-unified-end{min-width:75px}}
