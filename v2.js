@@ -232,7 +232,7 @@ function home(){
  const out=rows.filter(x=>x.kind==='expense').reduce((n,x)=>n+x.amount,0);
  return banner('Visão geral','Entradas e saídas em um só controle mensal')+monthBar()+
  '<div class="v2-overview"><div class="v2-hero'+(inc-out<0?' v2-balance-negative':'')+'"><small>Resultado estimado de '+monthTitle(month)+'</small><strong>'+CM(inc-out)+'</strong><span>Inclui registros confirmados e valores ainda previstos ou não confirmados.</span></div>'+
- [['Entradas do mês',inc],['Saídas e faturas do mês',out],['Lançamentos a confirmar',rows.filter(x=>x.state!=='confirmed').length],['Patrimônio investido',invest.total]].map(([t,v])=>'<div class="v2-kpi"><small>'+t+'</small><strong>'+CM(v)+'</strong></div>').join('')+'</div>'+
+ [['Entradas do mês',inc,false],['Saídas e faturas do mês',out,false],['Lançamentos a confirmar',rows.filter(x=>x.state!=='confirmed').length,true],['Patrimônio investido',invest.total,false]].map(([t,v,count])=>'<div class="v2-kpi"><small>'+t+'</small><strong>'+(count?String(v):CM(v))+'</strong></div>').join('')+'</div>'+
  unifiedMonthPanel()+
  '<section class="v2-panel"><div class="v2-panel-top"><h2>Consumo por categoria</h2>'+pill(monthTitle(month))+'</div>'+
  (Object.entries(categories).length?Object.entries(categories).sort((a,b)=>b[1]-a[1]).map(([key,value])=>'<div class="v2-metric"><span>'+esc(key)+'</span><b>'+CM(value)+'</b></div>').join(''):'<p class="v2-empty">Ainda não há despesas variáveis registradas.</p>')+'</section>';
