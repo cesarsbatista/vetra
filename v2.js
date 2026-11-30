@@ -167,6 +167,10 @@ function unifiedMonthlyEntries(s){
   }
  }
  for(const f of fixedForMonth(s)){
+  const source=String(f.source.paymentSource||'');
+  const linkedCard=source.startsWith('cartao:')?source.slice(7):null;
+  // Uma despesa fixa já incluída na fatura não entra novamente no total.
+  if(linkedCard&&cardBillItems(s,linkedCard).length)continue;
   records.push({id:f.id,kind:'expense',title:f.description,detail:'Despesa fixa · '+(f.category||'Outros'),date:f.date,
    amount:f.amount,state:f.paid?'confirmed':'pending',action:'fixed',term:f.source.termCount?f.paymentNumber+'/'+f.source.termCount:''});
  }
@@ -216,7 +220,7 @@ function unifiedMonthPanel(){
  '<div class="v2-unified-totals"><div><small>Entradas do mês</small><strong>'+CM(incomeTotal)+'</strong></div>'+
  '<div><small>Saídas e faturas do mês</small><strong>'+CM(expenseTotal)+'</strong></div>'+
  '<div class="'+(balance<0?'v2-unified-negative':'')+'"><small>Resultado estimado do mês</small><strong>'+CM(balance)+'</strong></div></div>'+
- '<p class="v2-unified-note">Valores a confirmar estão incluídos no resultado estimado. Compras de cartão são agrupadas na fatura, sem duplicar o consumo. Transferências internas não são receitas.</p>'+
+ '<p class="v2-unified-note">Valores a confirmar estão incluídos no resultado estimado. Compras de cartão são agrupadas na fatura, sem duplicar despesas fixas já cobradas. Transferências internas não são receitas.</p>'+
  '<div class="v2-forecast-columns">'+renderGroup('Entradas','income',incoming)+renderGroup('Saídas','expense',outgoing)+'</div>'+
  '</section>';
 }
@@ -228,12 +232,10 @@ function home(){
  const out=rows.filter(x=>x.kind==='expense').reduce((n,x)=>n+x.amount,0);
  return banner('Visão geral','Entradas e saídas em um só controle mensal')+monthBar()+
  '<div class="v2-overview"><div class="v2-hero'+(inc-out<0?' v2-balance-negative':'')+'"><small>Resultado estimado de '+monthTitle(month)+'</small><strong>'+CM(inc-out)+'</strong><span>Inclui registros confirmados e valores ainda previstos ou não confirmados.</span></div>'+
- [['Entradas do mês',inc],['Saídas e faturas do mês',out],['Caixa confirmado',a.net],['Patrimônio investido',invest.total]].map(([t,v])=>'<div class="v2-kpi"><small>'+t+'</small><strong>'+CM(v)+'</strong></div>').join('')+'</div>'+
+ [['Entradas do mês',inc],['Saídas e faturas do mês',out],['Lançamentos a confirmar',rows.filter(x=>x.state!=='confirmed').length],['Patrimônio investido',invest.total]].map(([t,v])=>'<div class="v2-kpi"><small>'+t+'</small><strong>'+CM(v)+'</strong></div>').join('')+'</div>'+
  unifiedMonthPanel()+
- '<div class="v2-columns"><section class="v2-panel"><div class="v2-panel-top"><h2>Consumo por categoria</h2>'+pill(monthTitle(month))+'</div>'+
- (Object.entries(categories).length?Object.entries(categories).sort((a,b)=>b[1]-a[1]).map(([key,value])=>'<div class="v2-metric"><span>'+esc(key)+'</span><b>'+CM(value)+'</b></div>').join(''):'<p class="v2-empty">Ainda não há despesas variáveis registradas.</p>')+'</section>'+
- '<section class="v2-panel"><div class="v2-panel-top"><h2>Despesas fixas do mês</h2>'+action('Gerenciar valores','planning',true)+'</div>'+
- (a.fixed.length?a.fixed.map(f=>'<div class="v2-metric"><span>'+esc(f.description)+' · '+(f.paid?'Confirmado':'Não confirmado')+'</span><b>'+CM(f.amount)+'</b></div>').join(''):'<p class="v2-empty">Nenhuma despesa fixa cadastrada.</p>')+'</section></div>';
+ '<section class="v2-panel"><div class="v2-panel-top"><h2>Consumo por categoria</h2>'+pill(monthTitle(month))+'</div>'+
+ (Object.entries(categories).length?Object.entries(categories).sort((a,b)=>b[1]-a[1]).map(([key,value])=>'<div class="v2-metric"><span>'+esc(key)+'</span><b>'+CM(value)+'</b></div>').join(''):'<p class="v2-empty">Ainda não há despesas variáveis registradas.</p>')+'</section>';
 }
 function itemLabel(x){return x.type==='receita'?(x.origin||x.description):(x.description||'Sem descrição')}
 function itemRow(x){
