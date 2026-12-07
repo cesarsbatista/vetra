@@ -1,7 +1,8 @@
 /* VETRA V2 | visão desktop/mobile e finanças familiares */
 (function(){
 'use strict';
-const KEY='vetra:v1',ROOT=document.getElementById('main'),NAV=document.querySelector('.tabs'),HDR=document.querySelector('.app header');
+const TEMP_LOCAL=window.VETRA_TEMP_LOCAL===true;
+const KEY=TEMP_LOCAL?'vetra:temporary:2026-12': 'vetra:v1',ROOT=document.getElementById('main'),NAV=document.querySelector('.tabs'),HDR=document.querySelector('.app header');
 const EXPENSE_CATS=['Supermercado','Alimentação e restaurantes','Moradia','Contas domésticas','Transporte','Combustível','Saúde','Farmácia','Educação','Roupas e acessórios','Beleza e cuidados pessoais','Lazer e entretenimento','Viagens','Assinaturas e serviços digitais','Impostos e taxas','Seguros','Empréstimos e financiamentos','Compras diversas','Outros'];
 const INCOME_CATS=['Salário','Investimentos','Benefícios','Empréstimos','13º salário','Férias','Reembolsos','Outras receitas'];
 const FIXED_CATS=['Financiamento imobiliário','Aluguel','Condomínio','Energia elétrica','Água e esgoto','Internet e telefonia','Empréstimos e consignados','Seguros','Mensalidades','Assinaturas','Impostos recorrentes','Outros'];
@@ -18,6 +19,14 @@ const monthTitle=s=>{const [y,m]=s.split('-').map(Number);let v=new Date(y,m-1,1
 const clampDay=(y,m,day)=>Math.min(day,new Date(y,m,0).getDate());
 const monthDate=(s,day)=>{const [y,m]=s.split('-').map(Number);return iso(new Date(y,m-1,clampDay(y,m,day)))};
 const initial={items:[],cards:[],budgets:{},settings:{name:'Família'},accounts:[],fixed:[],investments:[]};
+// Temporary local mode uses a separate key: never writes to the cloud budget.
+if(TEMP_LOCAL&&!localStorage.getItem(KEY)){
+ const previous=localStorage.getItem('vetra:v1');
+ if(previous){try{
+  const candidate=JSON.parse(previous);
+  if(candidate&&typeof candidate==='object')localStorage.setItem(KEY,JSON.stringify(candidate));
+ }catch(e){console.warn('Dados locais anteriores não puderam ser copiados para o modo temporário',e)}}
+}
 let db;try{db=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 db=normalize(db);
 function normalize(data){
@@ -43,8 +52,9 @@ const cardPayments=()=>Array.isArray(db.settings?.cardPayments)?db.settings.card
 const confirmedCardPaymentsForMonth=m=>cardPayments().filter(p=>p.status==='pago'&&ym(p.paidAt)===m);
 
 function write(){
-if(window.VETRA_CLOUD?.house)window.VETRA_CLOUD.queueSave(db);
-else localStorage.setItem(KEY,JSON.stringify(db));
+if(!TEMP_LOCAL&&window.VETRA_CLOUD?.house)window.VETRA_CLOUD.queueSave(db);
+else try{localStorage.setItem(KEY,JSON.stringify(db))}
+catch(err){alert('Não foi possível salvar neste navegador. Exporte um backup JSON e verifique o armazenamento do dispositivo.');console.error(err)}
 render();
 }
 function titleNav(){
@@ -53,9 +63,9 @@ if(!HDR.querySelector('.v2-header-add'))HDR.innerHTML='<button class="v2-primary
 const headerAction=HDR.querySelector('.v2-header-add');
 if(headerAction){
 const onSettings=page==='configuracoes';
-headerAction.dataset.action=onSettings?'logout':'new';
+headerAction.dataset.action=onSettings?(TEMP_LOCAL?'backup':'logout'):'new';
 headerAction.className=(onSettings?'v2-secondary':'v2-primary')+' v2-header-add';
-headerAction.innerHTML=onSettings?'Sair da conta':'＋ <span>Novo lançamento</span>';
+headerAction.innerHTML=onSettings?(TEMP_LOCAL?'Exportar backup':'Sair da conta'):'＋ <span>Novo lançamento</span>';
 }
 HDR.querySelector('.brand small')?.remove();
 }
@@ -376,6 +386,7 @@ return banner('Planejamento','Orçamento e despesas fixas')+monthBar()+
 }
 function settings(){
 return banner('Configurações','Contas, cartões e preferências')+
+(TEMP_LOCAL?'<div class="v2-local-inline">Modo local temporário: suas alterações não estão na nuvem. Guarde uma cópia em <strong>Exportar backup JSON</strong>.</div>':'')+
 '<div class="v2-segments v2-settings-tabs">'+[['cartoes','Cartões'],['contas','Contas'],['familia','Família'],['dados','Dados']].map(a=>'<button class="'+(section===a[0]?'selected':'')+'" data-section="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>'+
 (section==='cartoes'?cardsManagement():section==='contas'?'<div class="v2-toolbar">'+action('＋ Adicionar conta','newAccount')+'</div>'+
 '<div class="v2-panel"><h2>Contas bancárias</h2>'+
@@ -612,7 +623,7 @@ function render(){
  if(previousAction&&previousAction.parentElement!==HDR)HDR.insertBefore(previousAction,HDR.querySelector('#profile'));
  titleNav();
  const pageHtml={inicio:home,lancamentos:transactions,cartoes:cardPurchases,investimentos:investmentsPage,planejamento:fixedPage,configuracoes:settings,novo:newForm};
- ROOT.innerHTML=(pageHtml[page]||home)();
+ ROOT.innerHTML=(TEMP_LOCAL?'<div class="v2-local-mode-banner" role="status"><div><strong>Modo local temporário</strong><span>Dados salvos apenas neste navegador. Sem sincronização com a nuvem. O histórico do Supabase pode não estar disponível aqui.</span></div><button type="button" class="v2-secondary" data-action="backup">Exportar backup</button></div>':'')+(pageHtml[page]||home)();
  const heading=ROOT.querySelector('.v2-heading');
  const action=HDR.querySelector('.v2-header-add');
  if(heading&&action)heading.appendChild(action);
@@ -646,7 +657,7 @@ updateCardPreview();return;
 if(action==='newAccount'){openAccount(null);return}
 if(action==='newFixed'){openFixed(null);return}
 if(action==='newInvestment'){openInvestment(null);return}
-if(action==='backup'){download('vetra-v2-backup.json',JSON.stringify(db,null,2),'application/json');return}
+if(action==='backup'){download(TEMP_LOCAL?'vetra-backup-local-'+today()+'.json':'vetra-v2-backup.json',JSON.stringify(db,null,2),'application/json');return}
 if(action==='csv'){csvExport();return}
 if(action==='expenseReportCSV'){expenseReportCSV();return}
 if(action==='expenseReportHTML'){expenseReportHTML();return}
@@ -828,7 +839,7 @@ const old=db.fixed.find(x=>x.id===id)?.payments?.[month]||{};
 db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[month]:{...old,amount:Math.round(amount*100)/100,date:String(v.get('date')),paid:v.has('paid'),confirmed:v.has('confirmed')||v.has('paid')}}}:x);closeModal();write();
 }
 });
-window.VETRA_APP={get:()=>structuredClone(db),replace:(data,store=false)=>{db=normalize(data);if(store&&!window.VETRA_CLOUD?.house)localStorage.setItem(KEY,JSON.stringify(db));render()},render};
+window.VETRA_APP={get:()=>structuredClone(db),replace:(data,store=false)=>{db=normalize(data);if(store&&(TEMP_LOCAL||!window.VETRA_CLOUD?.house))localStorage.setItem(KEY,JSON.stringify(db));render()},render};
 const modalHolder=document.createElement('div');modalHolder.id='v2-modal';modalHolder.hidden=true;document.body.append(modalHolder);
 titleNav();render();
 })();
