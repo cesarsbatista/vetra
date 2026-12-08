@@ -5,17 +5,19 @@
 </style><style id="vetra-entry-style">
 .vetra-gate{position:fixed;inset:0;z-index:1000;background:#f7f8f6;color:#222222;display:flex;justify-content:center;overflow:auto;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom)}.vetra-gate-inner{width:min(100%,510px);min-height:100dvh;display:flex;flex-direction:column;padding:35px 8px 40px}.vetra-gate-brand{font-size:18px;letter-spacing:.28em;display:flex;align-items:center;gap:13px;font-weight:400}.vetra-gate-symbol{width:30px;height:30px;background:linear-gradient(135deg,#afc6b7,#829b8b);clip-path:polygon(0 7%,30% 7%,50% 60%,70% 7%,100% 7%,59% 100%,41% 100%)}.vetra-gate-main{margin:auto 0;padding:44px 0}.vetra-gate-kicker{font-size:11px;letter-spacing:.2em;color:#8b9991;text-transform:uppercase;margin-bottom:22px}.vetra-gate-title{font-size:clamp(37px,10vw,55px);font-weight:500;letter-spacing:-.065em;line-height:1.08;margin:0 0 20px}.vetra-gate-title em{font-style:normal;color:#8ba697}.vetra-gate-desc{color:#77847d;line-height:1.7;font-size:15px;max-width:340px}.vetra-gate-button{width:100%;height:55px;border:0;border-radius:17px;background:#6f8d7b;color:white;font-weight:600;margin-top:24px}.vetra-gate-ghost{background:transparent;border:0;padding:17px;color:#596b60;display:block;margin:10px auto;font-size:13px}.vetra-gate-foot{font-size:11px;color:#9aaba0;margin-top:auto;padding-top:20px}.vetra-gate-input{width:100%;background:white;border:1px solid #dce5dd;border-radius:14px;padding:16px;font-size:16px;margin:10px 0;color:#23352a}.vetra-code{display:flex;justify-content:space-between;gap:12px;margin:25px 0 8px}.vetra-code input{width:16.66%;max-width:65px;height:65px;text-align:center;font-size:30px;border:1px solid #dce5dd;border-radius:17px;background:#fff;color:#2c4534;font-weight:600;box-shadow:0 7px 24px #162d1908}.vetra-code input:focus{border-color:#7d9b87;outline:2px solid #abc6b1}.vetra-gate-alert{background:#f0f2ee;border:1px solid #e4e8e3;padding:14px;border-radius:14px;color:#68776c;font-size:12px;line-height:1.65;margin-top:18px}.vetra-gate-error{color:#a54b4b;font-size:12px;margin-top:10px}.vetra-gate[hidden]{display:none!important}@media(min-width:650px){.vetra-gate-inner{min-height:100vh}}
 </style><style id="vetra-cards-management-style">.vetra-card-toolbar{display:flex;justify-content:flex-start;margin:0 0 17px}.vetra-card-toolbar .primary{width:auto;margin:0;padding:13px 19px}.vetra-card-header{align-items:flex-start}.vetra-card-header h2{margin-bottom:8px}.vetra-card-header .subtitle{margin-bottom:8px}.vetra-card-actions{display:flex;gap:8px;margin:6px 0 13px}.vetra-card-actions .secondary{padding:9px 15px;font-size:12px}.vetra-card-editor .secondary{width:100%;margin:2px 0 5px}.vetra-card-editor .fieldgrid input{min-width:0}@media(max-width:540px){.vetra-card-header{gap:10px}.vetra-card-header .pill{flex-shrink:0}.vetra-card-toolbar .primary{width:100%}}
-</style><link rel="stylesheet" href="responsive.css"><link rel="stylesheet" href="v2.css?v=2.4.4"></head><body><section class="vetra-gate" id="vetraGate" hidden aria-label="Entrada VETRA"><div class="vetra-gate-inner"><div class="vetra-gate-brand"><span class="vetra-gate-symbol" aria-hidden="true"></span>VETRA</div><div class="vetra-gate-main" id="vetraGateContent"></div><div class="vetra-gate-foot">VETRA · FINANÇAS PESSOAIS E COMPARTILHADAS</div></div></section><div class="app"><header><button class="avatar" id="profile" aria-label="Informações do ambiente">♧</button></header><main id="main"></main></div><nav class="tabs" aria-label="Navegação principal"><button class="tab active" data-tab="inicio"><span class="ico">⌂</span>Início</button><button class="tab" data-tab="lancamentos"><span class="ico">☷</span>Lançamentos</button><button class="tab add" data-tab="novo"><span class="ico">＋</span></button><button class="tab" data-tab="planejamento"><span class="ico">▥</span>Planejamento</button><button class="tab" data-tab="mais"><span class="ico">•••</span>Mais</button></nav>
+</style><link rel="stylesheet" href="responsive.css"><link rel="stylesheet" href="v2.css?v=2.5.0"></head><body><section class="vetra-gate" id="vetraGate" hidden aria-label="Entrada VETRA"><div class="vetra-gate-inner"><div class="vetra-gate-brand"><span class="vetra-gate-symbol" aria-hidden="true"></span>VETRA</div><div class="vetra-gate-main" id="vetraGateContent"></div><div class="vetra-gate-foot">VETRA · FINANÇAS PESSOAIS E COMPARTILHADAS</div></div></section><div class="app"><header><button class="avatar" id="profile" aria-label="Informações do ambiente">♧</button></header><main id="main"></main></div><nav class="tabs" aria-label="Navegação principal"><button class="tab active" data-tab="inicio"><span class="ico">⌂</span>Início</button><button class="tab" data-tab="lancamentos"><span class="ico">☷</span>Lançamentos</button><button class="tab add" data-tab="novo"><span class="ico">＋</span></button><button class="tab" data-tab="planejamento"><span class="ico">▥</span>Planejamento</button><button class="tab" data-tab="mais"><span class="ico">•••</span>Mais</button></nav>
 <script>
-window.VETRA_CLOUD_MODE=new URLSearchParams(location.search).get('cloud')==='1';
-window.VETRA_TEMP_LOCAL=!window.VETRA_CLOUD_MODE;
+/* Authenticated cloud is the default; local recovery requires explicit ?local=1.
+   These two storage contexts remain separate and are never merged automatically. */
+window.VETRA_TEMP_LOCAL=new URLSearchParams(location.search).get('local')==='1';
+window.VETRA_CLOUD_MODE=!window.VETRA_TEMP_LOCAL;
 if(window.VETRA_CLOUD_MODE)document.getElementById('vetraGate').hidden=false;
-</script><script src="v2.js?v=2.4.4"></script>
+</script><script src="v2.js?v=2.5.0"></script>
 <script type="module" id="vetra-cloud-optional">
 if(window.VETRA_CLOUD_MODE){
  const auth=async()=>{const gate=document.getElementById('vetraGate'),target=document.getElementById('vetraGateContent');
 const cfg=window.VETRA_SUPABASE||{},ready=!!(cfg.url&&cfg.publishableKey);
-let client=null,email='',step='welcome',busy=false,session=null,cooldown=0,authConnecting=false,authUnavailable=false;
+let client=null,email='',step='email',busy=false,session=null,cooldown=0,authConnecting=false,authUnavailable=false;
 const escapeHtml=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 async function init(){
  // Keep the login accessible even when the authentication service is unavailable.
@@ -27,13 +29,13 @@ async function init(){
  try{
   const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Tempo esgotado ao carregar autenticação')),ms))]);
   let lib;
-  try{lib=await withTimeout(import('https://esm.sh/@supabase/supabase-js@2.57.0'),9000)}
+  try{lib=await withTimeout(import('https://esm.sh/@supabase/supabase-js@2.57.0?bundle'),18000)}
   catch(firstError){
    console.warn('CDN principal indisponível; tentando alternativa',firstError);
-   lib=await withTimeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/+esm'),9000);
+   lib=await withTimeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0/+esm'),18000);
   }
   client=lib.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-  const auth=await withTimeout(client.auth.getSession(),10000);
+  const auth=await withTimeout(client.auth.getSession(),18000);
   if(auth.error)throw auth.error;
   session=auth.data.session;
   window.VETRA_CLIENT=client;window.VETRA_CURRENT_SESSION=session;
@@ -56,8 +58,8 @@ async function init(){
 }
 function error(message){const field=target.querySelector('#vetraCodeMessage')||target.querySelector('#vetraAuthError');if(field)field.textContent=message}
 function show(){
- if(step==='welcome'){target.innerHTML='<p class="vetra-gate-kicker">Seu dinheiro, com clareza.</p><h1 class="vetra-gate-title">Organize hoje.<br><em>Planeje melhor<br>o amanhã.</em></h1><p class="vetra-gate-desc">Receitas, despesas e objetivos compartilhados em um único lugar, com a simplicidade que você precisa.</p><button class="vetra-gate-button" id="vetraStart">Começar →</button><button class="vetra-gate-ghost" id="vetraLocal">Continuar no modo local</button>'}
- else if(step==='email'){target.innerHTML='<p class="vetra-gate-kicker">Acesso seguro</p><h1 class="vetra-gate-title">Bem-vindo<br><em>ao VETRA.</em></h1><p class="vetra-gate-desc">Informe seu e-mail para receber um código de acesso de 6 dígitos.</p><form id="vetraEmailForm"><label for="vetraEmail" style="font-size:12px;color:#65756a">E-mail</label><input class="vetra-gate-input" type="email" id="vetraEmail" autocomplete="email" required placeholder="seu@email.com" value="'+escapeHtml(email)+'"><button class="vetra-gate-button" id="vetraSend">'+(busy?'Enviando…':'Receber código →')+'</button></form><p class="vetra-gate-error" id="vetraAuthError" role="alert"></p>'+(authUnavailable?'<div class="vetra-gate-alert" role="status">Serviço de login temporariamente indisponível. Seus dados permanecem preservados. <button type="button" class="vetra-gate-ghost" id="vetraRetryAuth">Tentar reconectar</button></div>':'')+'<button class="vetra-gate-ghost" id="vetraBack">← Voltar</button>'+(!ready?'<div class="vetra-gate-alert">Configuração de autenticação ausente. Contate o administrador do VETRA.</div>':'')}
+ if(step==='welcome'){target.innerHTML='<p class="vetra-gate-kicker">Seu dinheiro, com clareza.</p><h1 class="vetra-gate-title">Organize hoje.<br><em>Planeje melhor<br>o amanhã.</em></h1><p class="vetra-gate-desc">Receitas, despesas e objetivos compartilhados em um único lugar, com a simplicidade que você precisa.</p><button class="vetra-gate-button" id="vetraStart">Começar →</button><button class="vetra-gate-ghost" id="vetraLocal">Acessar dados locais (sem sincronização)</button>'}
+ else if(step==='email'){target.innerHTML='<p class="vetra-gate-kicker">Acesso seguro</p><h1 class="vetra-gate-title">Bem-vindo<br><em>ao VETRA.</em></h1><p class="vetra-gate-desc">Informe seu e-mail para receber um código de acesso de 6 dígitos.</p><form id="vetraEmailForm"><label for="vetraEmail" style="font-size:12px;color:#65756a">E-mail</label><input class="vetra-gate-input" type="email" id="vetraEmail" autocomplete="email" required placeholder="seu@email.com" value="'+escapeHtml(email)+'"><button class="vetra-gate-button" id="vetraSend">'+(busy?'Enviando…':'Receber código →')+'</button></form><p class="vetra-gate-error" id="vetraAuthError" role="alert"></p>'+(authUnavailable?'<div class="vetra-gate-alert" role="status">Não foi possível estabelecer conexão com o serviço de autenticação. Nenhum dado será substituído. <button type="button" class="vetra-gate-ghost" id="vetraRetryAuth">Tentar reconectar</button></div>':'')+'<button class="vetra-gate-ghost" id="vetraBack">← Voltar</button>'+(!ready?'<div class="vetra-gate-alert">Configuração de autenticação ausente. Contate o administrador do VETRA.</div>':'')}
  else{target.innerHTML='<p class="vetra-gate-kicker">Verificação por e-mail</p><h1 class="vetra-gate-title">Seu código<br><em>de acesso.</em></h1><p class="vetra-gate-desc">Digite os seis números enviados para <strong>'+escapeHtml(email)+'</strong>.</p><div class="vetra-code" role="group" aria-label="Código de seis dígitos">'+[0,1,2,3,4,5].map(i=>'<input class="vetra-digit" aria-label="Dígito '+(i+1)+'" inputmode="numeric" autocomplete="'+(i===0?'one-time-code':'off')+'" maxlength="1" pattern="[0-9]" data-index="'+i+'">').join('')+'</div><p class="vetra-gate-error" id="vetraCodeMessage" role="alert"></p><button class="vetra-gate-button" id="vetraVerify">'+(busy?'Verificando…':'Entrar')+'</button><button class="vetra-gate-ghost" id="vetraResend">Reenviar código</button><button class="vetra-gate-ghost" id="vetraChange">Alterar e-mail</button>';setTimeout(()=>target.querySelector('.vetra-digit')?.focus(),40)}
 }
 async function sendCode(){if(!client||authUnavailable){error('Serviço de login indisponível. Selecione Tentar reconectar.');return}if(busy)return;if(Date.now()<cooldown){error('Espere um minuto antes de reenviar o código.');return}busy=true;const button=target.querySelector('#vetraSend');if(button)button.disabled=true;try{const {error:err}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:true}});if(err)throw err;cooldown=Date.now()+60000;step='code';show()}catch(e){error(e.message||'Falha no envio do código.');if(button)button.disabled=false}finally{busy=false}}
@@ -67,7 +69,7 @@ target.addEventListener('submit',async e=>{if(e.target.id==='vetraEmailForm'){e.
 target.addEventListener('click',async e=>{
 if(e.target.id==='vetraRetryAuth'){await init()}
 else if(e.target.id==='vetraStart'){step='email';show()}
-else if(e.target.id==='vetraLocal'){gate.hidden=true}
+else if(e.target.id==='vetraLocal'){location.href='?local=1'}
 else if(e.target.id==='vetraBack'){step='welcome';show()}
 else if(e.target.id==='vetraChange'){step='email';show()}
 else if(e.target.id==='vetraVerify'){await verifyCode()}
@@ -81,9 +83,17 @@ document.getElementById('profile')?.addEventListener('click',async e=>{
  if(session){if(window.VETRA_CLOUD&&!window.VETRA_CLOUD.canLogout()){alert('Existem alterações pendentes ou não sincronizadas. Faça backup JSON e conclua a sincronização antes de sair.');return}if(confirm('Sair da conta VETRA?')){await client.auth.signOut();session=null;window.VETRA_CURRENT_SESSION=null;window.dispatchEvent(new CustomEvent('vetra:auth',{detail:{client,session:null}}));step='welcome';gate.hidden=false;show()}}
  else{step='welcome';gate.hidden=false;show()}
 },true);
-init();
+await init();
  };
- await auth();
- await import('./cloud.js?v=2.2.8');
+ try {
+   // Register database sync events before creating the auth session.
+   await import('./cloud.js?v=2.2.9');
+   await auth();
+ } catch (err) {
+   console.error('VETRA: inicialização da nuvem falhou',err);
+   const holder=document.getElementById('vetraGateContent');
+   if(holder)holder.innerHTML='<p class="vetra-gate-kicker">VETRA · Acesso seguro</p><h1 class="vetra-gate-title">Conexão indisponível.</h1><p class="vetra-gate-desc">A autenticação ou a sincronização não pôde ser iniciada. Seus dados não foram modificados.</p><button class="vetra-gate-button" type="button" onclick="location.reload()">Tentar novamente</button>';
+   document.getElementById('vetraGate').hidden=false;
+ }
 }
 </script></body></html>
