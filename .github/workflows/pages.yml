@@ -19,6 +19,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validar JavaScript e inicialização do login
+        run: |
+          node --check v2.js
+          node --check cloud.js
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const html=readFileSync('index.html','utf8');
+          const match=html.match(/<script type="module" id="vetra-cloud-optional">([\s\S]*?)<\/script>/);
+          assert(match,'Módulo de autenticação ausente');
+          new Function('return (async()=>{'+match[1]+'})();');
+          assert(html.includes("get('local')==='1'"),'Login não é o modo padrão');
+          assert(match[1].indexOf("await import('./cloud.js")<match[1].indexOf('await auth()'),'Sincronização não está inicializada antes do login');
+          assert(html.includes('supabase-config.js'),'Configuração do Supabase ausente');
+          assert(!html.includes('sb_secret_')&&!html.includes('service_role'),'Segredo não pode aparecer no HTML público');
+          const source=readFileSync('supabase-config.js','utf8');
+          assert(source.includes('sb_publishable_'),'Chave pública do Supabase não configurada');
+          console.log('Validações de login, sincronização e JavaScript concluídas.');
+          NODE
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
       - name: Enviar artefato estático
