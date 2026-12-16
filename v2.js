@@ -63,9 +63,9 @@ if(!HDR.querySelector('.v2-header-add'))HDR.innerHTML='<button class="v2-primary
 const headerAction=HDR.querySelector('.v2-header-add');
 if(headerAction){
 const onSettings=page==='configuracoes';
-headerAction.dataset.action=onSettings?(TEMP_LOCAL?'backup':'logout'):'new';
+headerAction.dataset.action=onSettings?((TEMP_LOCAL||!location.search.includes('manage=1'))?'backup':'logout'):'new';
 headerAction.className=(onSettings?'v2-secondary':'v2-primary')+' v2-header-add';
-headerAction.innerHTML=onSettings?(TEMP_LOCAL?'Exportar backup':'Sair da conta'):'＋ <span>Novo lançamento</span>';
+headerAction.innerHTML=onSettings?((TEMP_LOCAL||!location.search.includes('manage=1'))?'Exportar backup':'Sair da conta'):'＋ <span>Novo lançamento</span>';
 }
 HDR.querySelector('.brand small')?.remove();
 }
