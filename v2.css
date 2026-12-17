@@ -384,3 +384,25 @@ body{min-height:100dvh}button,input,select,textarea{font:inherit}
 #main summary{cursor:pointer;font-weight:600}
 .v2-unified-row{cursor:pointer}
 @media(max-width:600px){#filters>*{flex-basis:43%}#filters input[type=search]{flex-basis:100%}.inside{padding-left:0}.v2-buttons{flex-wrap:wrap}}
+
+.v2-heading .period{position:relative;flex:none;color:#222;font-size:13px}
+#main .period summary{display:flex;align-items:center;justify-content:center;gap:7px;background:white;border:1px solid #dedede;border-radius:12px;height:40px;padding:0 12px;list-style:none;white-space:nowrap}
+.period summary::-webkit-details-marker{display:none}
+#main .period[open] summary,#main .period summary:hover{background:#efefef}
+.period-menu{position:absolute;right:0;top:calc(100% + 7px);width:min(260px,90vw);display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:12px;border:1px solid #e4e4e4;background:white;border-radius:16px;box-shadow:0 12px 38px #0002;z-index:95;box-sizing:border-box}
+.period-menu>div{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+.period-menu button{font:inherit;cursor:pointer;color:inherit;background:transparent;border:0;border-radius:9px;min-height:40px;min-width:40px;padding:4px}
+.period-menu button[data-year]{font-size:22px}
+.period-menu button:last-child{grid-column:1/-1;border-top:1px solid #eee}
+.period-menu button:hover{background:#eee}
+.period-menu button[aria-pressed=true]{background:#222;color:white}
+@media(max-width:620px){
+ .v2-heading:has(.period){align-items:center;gap:7px;flex-wrap:wrap}
+ .v2-heading:has(.period) .v2-header-add{padding:0;width:36px;min-height:36px;font-size:19px}
+ .v2-heading:has(.period) .v2-header-add span{display:none}
+ #main .period summary{height:36px;font-size:12px;padding:0 8px;gap:5px}
+ .v2-heading:has(.period) h1{font-size:clamp(17px,5vw,23px)}
+ .v2-heading:has(.period) p{font-size:11px}
+ .period-menu button{min-height:44px}
+}
+@media(max-width:365px){.v2-heading:has(.period)>div:first-child{flex:1}.v2-heading:has(.period) p{display:none}}
