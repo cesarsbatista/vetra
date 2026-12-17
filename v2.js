@@ -258,9 +258,6 @@ function unifiedMonthPanel(){
  const incoming=records.filter(x=>x.kind==='income'),outgoing=records.filter(x=>x.kind==='expense');
  const total=arr=>arr.reduce((v,x)=>v+Number(x.amount||0),0);
  const incomeTotal=total(incoming),expenseTotal=total(outgoing),balance=incomeTotal-expenseTotal;
- const paidCount=records.filter(x=>x.state==='paid').length;
- const confirmedCount=records.filter(x=>x.state==='confirmed').length;
- const plannedCount=records.filter(x=>x.state==='planned').length;
  const renderGroup=(name,kind,group)=>
  '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+name+' do mês">'+
  '<div class="v2-forecast-column-header"><div><h4>'+name+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total(group))+'</strong></div>'+
@@ -277,7 +274,7 @@ function unifiedMonthPanel(){
  },0),0);
  const paid=db.items.filter(x=>x.status==='realizado'&&!isCardTransaction(x)&&ym(x.paidAt||x.date)===month&&x.operationRole!=='custo_financeiro').reduce((n,x)=>n+(x.type==='receita'?1:spent(x)?-1:0)*Number(x.amount||0),0)-fixedPaid-sum(confirmedCardPaymentsForMonth(month));
  return '<div class="v2-overview"><div class="v2-hero"><small>Saldo projetado do mês</small><strong>'+CM(balance)+'</strong></div>'+
- [['Saldo realizado',CM(paid)],['Entradas',CM(incomeTotal)],['Saídas',CM(expenseTotal)],['Em aberto',plannedCount+confirmedCount]].map(([k,v])=>'<div class="v2-kpi"><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
+ [['Saldo realizado',CM(paid)],['Entradas',CM(incomeTotal)],['Saídas',CM(expenseTotal)]].map(([k,v])=>'<div class="v2-kpi"><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
  '<section class="v2-forecast v2-panel"><div id="filters"><input type="search" name="q" aria-label="Pesquisar" placeholder="Buscar movimentação" value="'+esc(filters.q)+'">'+
  pick('state','Situação',[['planned','Previsto'],['confirmed','Confirmado'],['paid','Pago']])+pick('src','Conta ou cartão',sources())+pick('cat','Categoria',cats.map(c=>[c,c]))+pick('order','Data crescente',[['recent','Mais recentes'],['high','Maior valor'],['low','Menor valor']])+
  ['from','to'].map((k,i)=>'<label>'+(i?'Até':'De')+' <input type="date" name="'+k+'" value="'+esc(filters[k])+'"></label>').join('')+
