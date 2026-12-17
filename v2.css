@@ -444,3 +444,5 @@ body{min-height:100dvh}button,input,select,textarea{font:inherit}
  #filters .tools{grid-template-columns:1fr 1fr}
  #filters .tools select,#refine label{grid-column:1/-1}
 }
+.v2-forecast-column .income-owner{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;margin:14px 0 3px;background:#f3f5f4;color:#303a35;border-radius:10px;font-size:13px;font-weight:600;flex-wrap:wrap}
+.income-owner strong{font-variant-numeric:tabular-nums;white-space:nowrap}
