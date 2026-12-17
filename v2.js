@@ -297,10 +297,10 @@ document.addEventListener('toggle',e=>{
  const el=e.target;if(!el.matches?.('.expense-set')||!el.isConnected||Object.values(filters).some(Boolean))return;
  if(el.open)expandedExpenses.add(el.dataset.group);else expandedExpenses.delete(el.dataset.group);
 },true);
-function expenseItems(row){
- if(row.action!=='card')return [enrich(row)];
+function expenseItems(row,period=month){
+ if(row.action!=='card')return [enrich(row,period)];
  const card=db.cards.find(c=>c.id===row.id);
- return cardBillItems(month,row.id).map(item=>({
+ return cardBillItems(period,row.id).map(item=>({
   id:item.id,kind:'expense',title:itemLabel(item),category:item.category,group:classifyExpense(item),
   date:row.date,term:item.installmentNo?item.installmentNo+'/'+item.installmentCount:'',
   detail:[item.category||'Outros','Crédito',card.nickname||card.name].join(' · '),
@@ -308,9 +308,9 @@ function expenseItems(row){
   action:item.type==='transferencia'?'invoice':'item',invoiceId:row.id
  }));
 }
-function enrich(x){
- const item=x.action==='card'?null:x.action==='fixed'?fixedOccurrence(db.fixed.find(f=>f.id===x.id),month).source:db.items.find(i=>i.id===x.id);
- const purchases=x.action==='card'?cardBillItems(month,x.id):[];
+function enrich(x,period=month){
+ const item=x.action==='card'?null:x.action==='fixed'?fixedOccurrence(db.fixed.find(f=>f.id===x.id),period).source:db.items.find(i=>i.id===x.id);
+ const purchases=x.action==='card'?cardBillItems(period,x.id):[];
  const source=x.action==='card'?'cartao:'+x.id:item?.paymentSource||(item?.accountId?'conta:'+item.accountId:'');
  return {...x,group:x.kind==='expense'?classifyExpense(item||{}):null,owner:x.kind==='income'?incomeOwner(item):null,purchases,source,category:item?.category,detail:[x.detail,item?.payment||item?.method,db.accounts.find(a=>'conta:'+a.id===source)?.bank].filter(Boolean).join(' · ')};
 }
@@ -327,7 +327,7 @@ function filtered(records){
  }).sort((a,b)=>f.order==='high'?b.amount-a.amount:f.order==='low'?a.amount-b.amount:f.order==='recent'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
 }
 function unifiedMonthPanel(){
- const records=unifiedMonthlyEntries(month).flatMap(expenseItems);
+ const records=unifiedMonthlyEntries(month).flatMap(row=>expenseItems(row,month));
  const incoming=records.filter(x=>x.kind==='income'),outgoing=records.filter(x=>x.kind==='expense');
  const total=arr=>arr.reduce((v,x)=>v+Number(x.amount||0),0);
  const incomeTotal=total(incoming),expenseTotal=total(outgoing),balance=incomeTotal-expenseTotal;
@@ -362,10 +362,45 @@ function unifiedMonthPanel(){
  </div></div><div class="v2-forecast-columns">`+
  renderGroup('Entradas','income',visible.filter(x=>x.kind==='income'))+renderGroup('Saídas','expense',visible.filter(x=>x.kind==='expense'))+'</div></section>';
 }
+function sixMonthTrend(){
+ const months=Array.from({length:6},(_,i)=>addMonth(month,i-5));
+ const values=months.map(m=>{
+  const totals={income:0};
+  for(const r of unifiedMonthlyEntries(m)){
+   if(r.kind==='income')totals.income+=Math.round(r.amount*100);
+   else for(const x of expenseItems(r,m))totals[x.group]=(totals[x.group]||0)+Math.round(x.amount*100);
+  }
+  return totals;
+ });
+ const top=expenseGroups.map(([key,label])=>[key,label,values.reduce((a,v)=>a+(v[key]||0),0)])
+  .filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]).slice(0,3);
+ const colors=['#14755e','#bc522b','#4064b0','#9262a5'];
+ const series=[['income','Entradas'],...top].map(([key,label],i)=>({label,color:colors[i],data:values.map(v=>(v[key]||0)/100)}));
+ const all=series.flatMap(s=>s.data),min=Math.min(0,...all),max=Math.max(0,...all);
+ const start='<section class="v2-panel trend"><h2>Entradas e principais gastos</h2><p class="v2-sub">'+monthTitle(months[0])+' a '+monthTitle(month)+' · Valores em R$</p>';
+ if(max===min)return start+'<p class="v2-empty">Sem movimentações nos últimos seis meses.</p></section>';
+ const raw=(max-min)/4,base=10**Math.floor(Math.log10(raw)),step=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*base>=raw)*base;
+ const low=Math.floor(min/step),high=Math.ceil(max/step);
+ const y=v=>100*(high-v/step)/(high-low),x=i=>100*(i+.5)/6;
+ const fmt=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:2});
+ const ticks=Array.from({length:high-low+1},(_,i)=>`<div class="trend-rule" style="top:${100*i/(high-low)}%"><span>${fmt.format((high-i)*step)}</span></div>`).join('');
+ const lines=series.map(s=>`<svg width="100%" height="100%" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible"><polyline points="${s.data.map((v,i)=>x(i)+','+y(v)).join(' ')}" stroke="${s.color}" stroke-width="2.5" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>${s.data.map((v,i)=>`<circle cx="${x(i)}%" cy="${y(v)}%" r="4" fill="${s.color}" stroke="white" stroke-width="1.5"/>`).join('')}</svg>`).join('');
+ return start+`<div class="trend-plot">${ticks}${lines}<div class="trend-points">${months.map((m,i)=>`<button type="button" data-point="${i}" aria-pressed="${i===5}" aria-label="${monthTitle(m)}"><span>${shortMonths[Number(m.slice(5))-1]}</span></button>`).join('')}</div></div>
+ <div class="trend-readout" aria-live="polite">${months.map((m,i)=>`<div ${i===5?'':'hidden'}><strong>${monthTitle(m)}</strong><div class="trend-values">${series.map(s=>`<div style="--series:${s.color}"><span>${s.label}</span><b>${CM(s.data[i])}</b></div>`).join('')}</div></div>`).join('')}</div>
+ <p class="v2-sub">Até três grupos com maior gasto acumulado. Inclui previstos, confirmados e pagos. Selecione um mês para ver os valores.</p></section>`;
+}
+function selectTrendMonth(e){
+ const point=e.target.closest?.('[data-point]');
+ if(!point||point.getAttribute('aria-pressed')==='true')return;
+ const panel=point.closest('.trend');
+ panel.querySelectorAll('[data-point]').forEach(b=>b.setAttribute('aria-pressed',String(b===point)));
+ panel.querySelectorAll('.trend-readout>div').forEach((el,i)=>el.hidden=i!==Number(point.dataset.point));
+}
+for(const event of ['pointerover','focusin','click'])document.addEventListener(event,selectTrendMonth);
 function home(){
  const cats={};
  db.items.filter(x=>spent(x)&&purchaseMonth(x)===month).forEach(x=>{const k=x.category||'Outros';cats[k]=(cats[k]||0)+Number(x.amount||0)});
- return banner('Movimentações','Entradas, saídas e faturas')+monthBar()+unifiedMonthPanel()+fixedPage()+
+ return banner('Movimentações','Entradas, saídas e faturas')+monthBar()+unifiedMonthPanel()+sixMonthTrend()+fixedPage()+
  '<details class="v2-panel"><summary>Projeção dos próximos seis meses</summary>'+Array.from({length:6},(_,i)=>{const m=addMonth(month,i+1);return '<div class="v2-metric">'+monthTitle(m)+'<b>'+CM(unifiedMonthlyEntries(m).reduce((a,x)=>a+(x.kind==='income'?1:-1)*x.amount,0))+'</b></div>'}).join('')+'</details>'+
  '<details class="v2-panel"><summary>Consumo por categoria</summary>'+Object.entries(cats).map(([k,v])=>'<div class="v2-metric">'+esc(k)+'<b>'+CM(v)+'</b></div>').join('')+'</details>';
 }
