@@ -69,10 +69,32 @@ headerAction.innerHTML=onSettings?((TEMP_LOCAL||!location.search.includes('manag
 }
 HDR.querySelector('.brand small')?.remove();
 }
+const shortMonths=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 function monthBar(){
-const chevron=direction=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+(direction==='left'?'m15 18-6-6 6-6':'m9 18 6-6-6-6')+'"/></svg>';
-return '<div class="v2-month"><button type="button" data-action="prevMonth" aria-label="Mês anterior">'+chevron('left')+'</button><strong>'+monthTitle(month)+'</strong><button type="button" data-action="nextMonth" aria-label="Próximo mês">'+chevron('right')+'</button></div>';
+ const [year,m]=month.split('-').map(Number);
+ return `<details class="period"><summary aria-label="Escolher período, ${monthTitle(month)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>${shortMonths[m-1]} ${year}</summary>
+ <div class="period-menu"><div><button type="button" data-year="-1" aria-label="Ano anterior">‹</button><strong aria-live="polite">${year}</strong><button type="button" data-year="1" aria-label="Próximo ano">›</button></div>
+ ${shortMonths.map((name,i)=>`<button type="button" data-month="${String(i+1).padStart(2,'0')}" aria-pressed="${m===i+1}">${name}</button>`).join('')}
+ <button type="button" data-month="now">Mês atual</button></div></details>`;
 }
+document.addEventListener('click',e=>{
+ const picker=ROOT.querySelector('.period[open]');if(!picker)return;
+ if(!picker.contains(e.target)){picker.open=false;return}
+ const {year,month:value}=e.target.dataset;
+ const label=picker.querySelector('strong');
+ if(year){
+  label.textContent=Math.max(1000,Math.min(9999,Number(label.textContent)+Number(year)));
+  picker.querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',month===label.textContent+'-'+b.dataset.month));
+ }
+ if(value){
+  month=value==='now'?ym(today()):label.textContent+'-'+value;
+  opened.clear();filters={};render();ROOT.querySelector('.period summary')?.focus({preventScroll:true});
+ }
+});
+document.addEventListener('keydown',e=>{
+ const picker=ROOT.querySelector('.period[open]');
+ if(picker&&e.key==='Escape'){picker.open=false;picker.querySelector('summary').focus()}
+});
 function bankName(name){const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const n=normalize(name);return BANKS.find(x=>x!=='Outro'&&n.includes(normalize(x)))||(n.startsWith('bb ')||n==='bb'?'Banco do Brasil':n.includes('rchlo')?'Riachuelo':'Instituição')}
 function logo(name, context='card'){
 const brand=bankName(name);
@@ -664,6 +686,9 @@ function render(){
  const heading=ROOT.querySelector('.v2-heading');
  const action=HDR.querySelector('.v2-header-add');
  if(heading&&action&&page!=='novo')heading.appendChild(action);
+ const picker=ROOT.querySelector('.period');
+ if(heading&&picker){heading.appendChild(picker);action?.setAttribute('aria-label','Novo lançamento')}
+ else action?.removeAttribute('aria-label');
 }
 function go(p){page=p;render();window.scrollTo({top:0,behavior:'instant'})}
 function setupEntry(){
