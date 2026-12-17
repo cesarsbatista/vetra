@@ -226,7 +226,7 @@ function unifiedStateLabel(x){
 function unifiedMonthlyRow(x){
  const status=unifiedStateLabel(x),kind=x.kind==='income'?'income':'expense';
  const detail=x.detail+(x.term?' · Parcela '+x.term:'')+' · '+x.date;
- const click=x.action==='item'?' data-edit-item="'+esc(x.id)+'"':x.action==='fixed'?' data-action="editFixedMonth:'+esc(x.id)+'"':x.action==='card'?' data-action="openCardInvoice:'+esc(x.id)+'"':'';
+ const click=x.action==='invoice'?' data-action="openCardInvoice:'+esc(x.invoiceId)+'"':x.action==='item'?' data-edit-item="'+esc(x.id)+'"':x.action==='fixed'?' data-action="editFixedMonth:'+esc(x.id)+'"':x.action==='card'?' data-action="openCardInvoice:'+esc(x.id)+'"':'';
  return '<div class="v2-unified-row">'+
  '<span class="v2-forecast-sign v2-forecast-sign--'+kind+'">'+(kind==='income'?'+':'−')+'</span>'+
  '<div class="v2-item-main"><strong>'+esc(x.title)+'</strong><small>'+esc(detail)+'</small></div>'+
@@ -251,11 +251,68 @@ function incomeRows(group){
   return '<div class="income-owner"><span>'+label+'</span><strong>'+CM(sum(rows))+'</strong></div>'+rows.map(unifiedMonthlyRow).join('');
  }).join('');
 }
+const expenseGroups=[
+ ['home','Moradia'],['food','Alimentação'],['transport','Transporte'],
+ ['cesar','Saúde e cuidados pessoais — César'],['ana','Saúde e cuidados pessoais — Ana'],
+ ['digital','Telecomunicações e assinaturas'],['education','Educação e profissão'],
+ ['finance','Empréstimos e obrigações financeiras'],['leisure','Compras pessoais e lazer'],['other','Outros gastos']
+];
+const foldExpense=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function classifyExpense(item){
+ if(expenseGroups.some(([key])=>key===item.expenseGroup))return item.expenseGroup;
+ const cat=foldExpense(item.category),name=foldExpense(item.name||item.description);
+ const text=cat+' '+name;
+ if(/\b(iptu|cemig|copasa|marcenaria|condominio|aluguel|moradia|apartamento|contas domesticas|energia eletrica|agua e esgoto|financiamento imobiliario)\b/.test(text))return 'home';
+ if(/\b(ipva|licenciamento|transporte|combustivel|estacionamento|sem parar|bhbus|uber|pedagio|seguro veicular|seguro auto|tokio marine auto|manutencao veicular|gasolina)\b/.test(text))return 'transport';
+ if(/\b(educacao|crf|anuidade conselho regional|anuidade profissional|faculdade|livros?|cursos?|material escolar)\b/.test(text))return 'education';
+ if(/\b(emprestimos?|consignados?|tarifas? bancarias?|taxas financeiras|taxas caixa|juros|financiamentos?|iof|encargos|movimentacao interna)\b/.test(text))return 'finance';
+ if(/\b(saude|farmacia|drogaria|beleza|cuidados pessoais|academia|salao|medicamentos?|unhas?|cabelo|sobrancelhas?|consultas?|exames?|barbearia)\b/.test(text)){
+ const source=item.paymentSource||'';
+ const card=db.cards.find(c=>c.id===item.cardId||source==='cartao:'+c.id);
+ const account=db.accounts.find(a=>a.id===item.accountId||source==='conta:'+a.id);
+ const person=foldExpense(item.beneficiary||item.person||item.holder||card?.holder||account?.holder);
+ if(/\bcesar\b/.test(person))return 'cesar';
+ if(/\bana\b/.test(person))return 'ana';
+ return 'other';
+ }
+ if(/\b(assinaturas?|internet|telefonia|telecomunicacoes|claro|apple one|amazon prime|hbo max|netflix|spotify)\b/.test(text))return 'digital';
+ if(/\b(supermercados?|alimentacao|restaurantes?|feira|hortifruti|padaria|lanchonetes?|acougue|ifood)\b/.test(text))return 'food';
+ if(/\b(roupas|acessorios|lazer|entretenimento|viagens|compras diversas|vestuario|calcados|eletronicos|ferromodelismo|cinema)\b/.test(text))return 'leisure';
+ return 'other';
+}
+function expenseField(item){
+ return '<label class="v2-field">Grupo de saída<select name="expenseGroup">'+options([['','Automático'],...expenseGroups],item.expenseGroup||'')+'</select><small>Em saúde e cuidados, confira quem recebeu o serviço. A sugestão usa o titular se faltar o beneficiário.</small></label>';
+}
+const expandedExpenses=new Set();
+function expenseRows(rows,total){
+ return expenseGroups.map(([key,label])=>{
+ const list=rows.filter(r=>r.group===key);
+ if(!list.length)return '';
+ const amount=sum(list),percent=total>0?(amount/total).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1}):'—';
+ const open=expandedExpenses.has(key)||filters.q||filters.cat||filters.src||filters.state||filters.from||filters.to;
+ return '<details class="expense-set" data-group="'+key+'" '+(open?'open':'')+'><summary><span>'+label+'</span><small title="Participação nas saídas do mês">'+percent+'</small><b>'+CM(amount)+'</b></summary>'+list.map(unifiedMonthlyRow).join('')+'</details>';
+ }).join('');
+}
+document.addEventListener('toggle',e=>{
+ const el=e.target;if(!el.matches?.('.expense-set')||!el.isConnected||Object.values(filters).some(Boolean))return;
+ if(el.open)expandedExpenses.add(el.dataset.group);else expandedExpenses.delete(el.dataset.group);
+},true);
+function expenseItems(row){
+ if(row.action!=='card')return [enrich(row)];
+ const card=db.cards.find(c=>c.id===row.id);
+ return cardBillItems(month,row.id).map(item=>({
+  id:item.id,kind:'expense',title:itemLabel(item),category:item.category,group:classifyExpense(item),
+  date:row.date,term:item.installmentNo?item.installmentNo+'/'+item.installmentCount:'',
+  detail:[item.category||'Outros','Crédito',card.nickname||card.name].join(' · '),
+  source:'cartao:'+row.id,amount:Number(item.amount||0),state:row.state,purchases:[],
+  action:item.type==='transferencia'?'invoice':'item',invoiceId:row.id
+ }));
+}
 function enrich(x){
  const item=x.action==='card'?null:x.action==='fixed'?fixedOccurrence(db.fixed.find(f=>f.id===x.id),month).source:db.items.find(i=>i.id===x.id);
  const purchases=x.action==='card'?cardBillItems(month,x.id):[];
  const source=x.action==='card'?'cartao:'+x.id:item?.paymentSource||(item?.accountId?'conta:'+item.accountId:'');
- return {...x,owner:x.kind==='income'?incomeOwner(item):null,purchases,source,category:item?.category,detail:[x.detail,item?.payment||item?.method,db.accounts.find(a=>'conta:'+a.id===source)?.bank].filter(Boolean).join(' · ')};
+ return {...x,group:x.kind==='expense'?classifyExpense(item||{}):null,owner:x.kind==='income'?incomeOwner(item):null,purchases,source,category:item?.category,detail:[x.detail,item?.payment||item?.method,db.accounts.find(a=>'conta:'+a.id===source)?.bank].filter(Boolean).join(' · ')};
 }
 const sources=()=>[...db.accounts.map(a=>['conta:'+a.id,a.bank+' · '+(a.holder||'')]),...db.cards.map(a=>['cartao:'+a.id,a.nickname||a.name])];
 const options=(arr,val)=>arr.map(([k,v])=>'<option value="'+esc(k)+'" '+(val===k?'selected':'')+'>'+esc(v)+'</option>').join('');
@@ -270,14 +327,14 @@ function filtered(records){
  }).sort((a,b)=>f.order==='high'?b.amount-a.amount:f.order==='low'?a.amount-b.amount:f.order==='recent'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
 }
 function unifiedMonthPanel(){
- const records=unifiedMonthlyEntries(month).map(enrich);
+ const records=unifiedMonthlyEntries(month).flatMap(expenseItems);
  const incoming=records.filter(x=>x.kind==='income'),outgoing=records.filter(x=>x.kind==='expense');
  const total=arr=>arr.reduce((v,x)=>v+Number(x.amount||0),0);
  const incomeTotal=total(incoming),expenseTotal=total(outgoing),balance=incomeTotal-expenseTotal;
  const renderGroup=(name,kind,group)=>
  '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+name+' do mês">'+
  '<div class="v2-forecast-column-header"><div><h4>'+name+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total(group))+'</strong></div>'+
- (group.length?(kind==='income'?incomeRows(group):group.map(unifiedMonthlyRow).join('')):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+
+ (group.length?(kind==='income'?incomeRows(group):expenseRows(group,expenseTotal)):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+
  '</section>';
  const visible=filtered(records);
  const pick=(key,title,arr)=>'<select aria-label="'+({src:'Conta ou cartão',cat:'Categoria',state:'Situação',order:'Ordenar por'}[key]||title)+'" name="'+key+'">'+options([['',title],...arr],filters[key])+'</select>';
@@ -367,7 +424,7 @@ return banner(editItem?'Editar lançamento':'Novo lançamento','Registre suas mo
 '<form id="v2-entry" class="v2-panel v2-form">'+paymentFields+
 field('Valor total (R$)','amount',x.installmentGroup&&x.installmentCount?(x.purchaseTotal??db.items.filter(i=>i.installmentGroup===x.installmentGroup).reduce((v,i)=>v+Number(i.amount),0)):x.amount??'','number','min="0.01" step="0.01" required')+
 field(descriptionLabel,'description',x.origin||x.description||'','text','required maxlength="100"')+
-select('Categoria','category',categories,categories.includes(x.category)?x.category:categories[0])+
+select('Categoria','category',categories,categories.includes(x.category)?x.category:categories[0])+(isExpense?expenseField(x):'')+
 '<div class="v2-two">'+field('Data','date',x.purchaseDate||x.date||(month===ym(today())?today():month+'-01'),'date','required')+'<label class="v2-field">Situação<select name="status">'+[['previsto','Previsto'],['confirmado','Confirmado'],['realizado','Pago']].map(([value,label])=>'<option value="'+value+'" '+((x.status||(isExpense&&payment==='Crédito'?'previsto':'realizado'))===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+'</div>'+
 field('Data de pagamento ou recebimento','paidAt',x.paidAt||'','date')+
 (creditType==='parcelado'&&payment==='Crédito'?'':field('Competência (vazio para calcular pela data)','competence',x.competence||(x.cardId?cardBillingMonth(x):''),'month'))+
@@ -518,7 +575,7 @@ function openFixed(id){
 const a=db.fixed.find(x=>x.id===id)||{};editFixed=id||null;
 modal(id?'Editar despesa fixa':'Nova despesa fixa','<form id="v2-fixed-form">'+
 field('Descrição','name',a.name||'','text','required maxlength="100"')+
-select('Categoria','category',FIXED_CATS,a.category||FIXED_CATS[0])+
+select('Categoria','category',FIXED_CATS,a.category||FIXED_CATS[0])+expenseField(a)+
 field('Valor previsto (R$)','amount',a.amount??'','number','min="0" step="0.01" required')+
 '<div class="v2-two">'+field('Dia do vencimento','due',a.due||10,'number','min="1" max="31" required')+
 select('Frequência','frequency',['Mensal','Anual'],a.frequency||'Mensal')+'</div>'+
@@ -554,7 +611,7 @@ if(!occ)return;
 const a=occ.source;
 modal('Editar despesa · '+monthTitle(month),'<form id="v2-fixed-month-form" data-fixed="'+esc(id)+'" data-month="'+month+'">'+
 field('Descrição','name',occ.description,'text','required')+field('Valor (R$)','amount',occ.amount,'number','min="0" step=".01" required')+
-select('Categoria','category',[...new Set([occ.category,...FIXED_CATS])],occ.category)+
+select('Categoria','category',[...new Set([occ.category,...FIXED_CATS])],occ.category)+expenseField(a)+
 select('Situação','state',['Previsto','Confirmado','Pago'],entry.paid?'Pago':(entry.confirmed??(entry.amount!==undefined))?'Confirmado':'Previsto')+
 field('Vencimento','dueDate',occ.date,'date','required min="'+month+'-01" max="'+monthDate(month,31)+'"')+
 field('Pagamento','date',entry.date||'','date')+
@@ -735,7 +792,7 @@ if(action==='prevMonth'||action==='nextMonth'){opened.clear();filters={};month=a
 if(action==='closeModal'){closeModal();return}
 if(action==='planning'){go('movimentos');return}
 if(action==='transactions'){go('movimentos');return}
-if(action.startsWith('openCardInvoice:')){opened.add(action.slice(16));page='cartoes';render();return}
+if(action.startsWith('openCardInvoice:')){opened.add(action.slice('openCardInvoice:'.length));page='cartoes';render();return}
 if(action==='newCard'){openCard(null);return}
 if(action==='resetCardColor'){
 const form=document.getElementById('v2-card-form');if(!form)return;
@@ -814,7 +871,7 @@ if(single&&old&&payment==='Crédito'){
  const delta=amount-Number(old.amount);
  const total=Number(old.purchaseTotal??sum(db.items.filter(i=>i.installmentGroup===old.installmentGroup)))+delta;
  for(const i of db.items)if(i.installmentGroup===old.installmentGroup)i.purchaseTotal=total;
- Object.assign(old,{description:name,category,status,notes,cardId,payment,accountId,amount,paidAt,purchaseDate:date,date:monthDate(m,Number(db.cards.find(c=>c.id===cardId)?.due)||15),invoiceMonth:m,competence:m});
+ Object.assign(old,{expenseGroup:f.get('expenseGroup')||undefined,description:name,category,status,notes,cardId,payment,accountId,amount,paidAt,purchaseDate:date,date:monthDate(m,Number(db.cards.find(c=>c.id===cardId)?.due)||15),invoiceMonth:m,competence:m});
  month=m;editItem=null;page=back;write();return
 }
 const oldGroup=single?null:old?.installmentGroup,group=count>1?(oldGroup||uid()):null;
@@ -822,7 +879,7 @@ const originals=oldGroup?db.items.filter(i=>i.installmentGroup===oldGroup):[];
 if(single&&old?.installmentGroup)for(const i of db.items)if(i.installmentGroup===old.installmentGroup)i.purchaseTotal=null;
 if(oldGroup)db.items=db.items.filter(x=>x.installmentGroup!==oldGroup);
 else if(old)db.items=db.items.filter(x=>x.id!==old.id);
-const base={...(count===1?old:{}),paidAt,competence,invoiceMonth:null,purchaseTotal:null,firstTrackedInstallment:null,firstTrackedMonth:null,type:mode,incomeOwner:mode==='receita'?(f.get('incomeOwner')||undefined):undefined,description:name,origin:mode==='receita'?name:undefined,category,date,status,notes,payment,cardId,accountId,by:window.VETRA_CURRENT_SESSION?.user?.email||'Local'};
+const base={...(count===1?old:{}),paidAt,competence,invoiceMonth:null,purchaseTotal:null,firstTrackedInstallment:null,firstTrackedMonth:null,type:mode,expenseGroup:mode==='despesa'?(f.get('expenseGroup')||undefined):undefined,incomeOwner:mode==='receita'?(f.get('incomeOwner')||undefined):undefined,description:name,origin:mode==='receita'?name:undefined,category,date,status,notes,payment,cardId,accountId,by:window.VETRA_CURRENT_SESSION?.user?.email||'Local'};
 if(count>1){
 const card=db.cards.find(x=>x.id===cardId);
 
@@ -927,7 +984,7 @@ if(f.id==='v2-fixed-form'){
 const name=String(v.get('name')||'').trim(),amount=Number(v.get('amount')),due=Number(v.get('due'));
 if(!name||!Number.isFinite(amount)||amount<0||!Number.isInteger(due)||due<1||due>31)return alert('Informe descrição, valor e vencimento válidos.');
 const old=db.fixed.find(x=>x.id===editFixed)||{};
-const data={...old,id:editFixed||uid(),name,amount,due,category:String(v.get('category')),frequency:String(v.get('frequency')),method:String(v.get('method')),paymentSource:String(v.get('paymentSource')||''),start:String(v.get('start')),end:String(v.get('end')||''),termCount:Math.max(0,Number(v.get('termCount')||0)),currentInstallment:Math.max(1,Number(v.get('currentInstallment')||1)),active:v.has('active'),payments:old.payments||{}};
+const data={...old,id:editFixed||uid(),expenseGroup:v.get('expenseGroup')||undefined,name,amount,due,category:String(v.get('category')),frequency:String(v.get('frequency')),method:String(v.get('method')),paymentSource:String(v.get('paymentSource')||''),start:String(v.get('start')),end:String(v.get('end')||''),termCount:Math.max(0,Number(v.get('termCount')||0)),currentInstallment:Math.max(1,Number(v.get('currentInstallment')||1)),active:v.has('active'),payments:old.payments||{}};
 db.fixed=editFixed?db.fixed.map(x=>x.id===editFixed?data:x):[...db.fixed,data];closeModal();write();return;
 }
 if(f.id==='v2-invest-form'){
@@ -948,7 +1005,7 @@ const amount=Number(normalized);
 if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||!raw||!Number.isFinite(amount)||amount<0||!/^\d+(?:\.\d{1,2})?$/.test(normalized))return alert('Informe um valor válido, como 181,37.');
 const fixed=db.fixed.find(x=>x.id===id);
 if(!fixed||!fixedOccurrence(fixed,m))return alert('Despesa fixa não encontrada nesse mês.');
-db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[m]:{...(x.payments?.[m]||{}),amount:Math.round(amount*100)/100,paid:v.get('state')==='Pago',confirmed:v.get('state')!=='Previsto',date:v.get('state')==='Pago'?(v.get('date')||v.get('dueDate')):'',dueDate:v.get('dueDate'),notes:v.get('notes'),override:{name:v.get('name'),method:v.get('method'),paymentSource:v.get('paymentSource'),category:v.get('category')}}}}:x);
+db.fixed=db.fixed.map(x=>x.id===id?{...x,payments:{...(x.payments||{}),[m]:{...(x.payments?.[m]||{}),amount:Math.round(amount*100)/100,paid:v.get('state')==='Pago',confirmed:v.get('state')!=='Previsto',date:v.get('state')==='Pago'?(v.get('date')||v.get('dueDate')):'',dueDate:v.get('dueDate'),notes:v.get('notes'),override:{expenseGroup:v.get('expenseGroup')||'',name:v.get('name'),method:v.get('method'),paymentSource:v.get('paymentSource'),category:v.get('category')}}}}:x);
 closeModal();write();return;
 }
 if(f.id==='v2-pay-form'){
