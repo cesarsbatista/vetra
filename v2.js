@@ -236,11 +236,26 @@ function unifiedMonthlyRow(x){
 }
 let filters={};
 const filterCount=()=>['state','src','cat','from','to'].filter(k=>filters[k]).length||'';
+const incomeGroups=[['cesar','César Augusto'],['ana','Ana Cristina'],['other','Outras entradas']];
+function incomeOwner(item){
+ if(incomeGroups.some(([key])=>key===item?.incomeOwner))return item.incomeOwner;
+ const origin=String(item?.origin||item?.description||'').trim();
+ if(/^(CAPES|SEE[ -]?MG)\b/i.test(origin))return 'cesar';
+ if(/^Unimed[ -]?BH\s+(I|II|1|2)\b/i.test(origin))return 'ana';
+ return 'other';
+}
+function incomeRows(group){
+ return incomeGroups.map(([key,label])=>{
+  const rows=group.filter(x=>x.owner===key);
+  if(!rows.length)return '';
+  return '<div class="income-owner"><span>'+label+'</span><strong>'+CM(sum(rows))+'</strong></div>'+rows.map(unifiedMonthlyRow).join('');
+ }).join('');
+}
 function enrich(x){
  const item=x.action==='card'?null:x.action==='fixed'?fixedOccurrence(db.fixed.find(f=>f.id===x.id),month).source:db.items.find(i=>i.id===x.id);
  const purchases=x.action==='card'?cardBillItems(month,x.id):[];
  const source=x.action==='card'?'cartao:'+x.id:item?.paymentSource||(item?.accountId?'conta:'+item.accountId:'');
- return {...x,purchases,source,category:item?.category,detail:[x.detail,item?.payment||item?.method,db.accounts.find(a=>'conta:'+a.id===source)?.bank].filter(Boolean).join(' · ')};
+ return {...x,owner:x.kind==='income'?incomeOwner(item):null,purchases,source,category:item?.category,detail:[x.detail,item?.payment||item?.method,db.accounts.find(a=>'conta:'+a.id===source)?.bank].filter(Boolean).join(' · ')};
 }
 const sources=()=>[...db.accounts.map(a=>['conta:'+a.id,a.bank+' · '+(a.holder||'')]),...db.cards.map(a=>['cartao:'+a.id,a.nickname||a.name])];
 const options=(arr,val)=>arr.map(([k,v])=>'<option value="'+esc(k)+'" '+(val===k?'selected':'')+'>'+esc(v)+'</option>').join('');
@@ -262,7 +277,7 @@ function unifiedMonthPanel(){
  const renderGroup=(name,kind,group)=>
  '<section class="v2-forecast-column v2-forecast-column--'+kind+'" aria-label="'+name+' do mês">'+
  '<div class="v2-forecast-column-header"><div><h4>'+name+'</h4><small>'+group.length+' '+(group.length===1?'lançamento':'lançamentos')+'</small></div><strong>'+CM(total(group))+'</strong></div>'+
- (group.length?group.map(unifiedMonthlyRow).join(''):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+
+ (group.length?(kind==='income'?incomeRows(group):group.map(unifiedMonthlyRow).join('')):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+
  '</section>';
  const visible=filtered(records);
  const pick=(key,title,arr)=>'<select aria-label="'+({src:'Conta ou cartão',cat:'Categoria',state:'Situação',order:'Ordenar por'}[key]||title)+'" name="'+key+'">'+options([['',title],...arr],filters[key])+'</select>';
@@ -332,7 +347,7 @@ const isExpense=mode==='despesa',isIncome=mode==='receita';
 const cardOptions=db.cards.map(c=>[c.id,c.nickname||c.name]);
 const accountOptions=db.accounts.map(c=>[c.id,c.bank+' · '+(c.holder||'Titular não informado')+' · '+c.type]);
 const payment=formPayment;
-const paymentFields=isIncome?'<label class="v2-field">Conta de destino<select name="accountId">'+options([['','Sem conta'],...accountOptions],x.accountId)+'</select></label>':isExpense?
+const paymentFields=isIncome?'<label class="v2-field">Titular da receita<select name="incomeOwner">'+options([['','Automático pela origem'],...incomeGroups],x.incomeOwner||'')+'</select><small>CAPES e SEE-MG · César Augusto. Unimed BH I e II · Ana Cristina.</small></label><label class="v2-field">Conta de destino<select name="accountId">'+options([['','Sem conta'],...accountOptions],x.accountId)+'</select></label>':isExpense?
  select('Pagamento','payment',[...new Set(['Crédito','Débito','Pix','Dinheiro','Boleto','Transferência',payment].filter(Boolean))],payment)+
  (payment==='Crédito'?'<div class="v2-field"><label>Cartão</label><select name="cardId" required>'+cardOptions.map(v=>'<option value="'+esc(v[0])+'" '+(x.cardId===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select>'+(cardOptions.length?'':'<small>Cadastre um cartão em Configurações.</small>')+'</div>'+
  (single?'':select('Tipo de compra','creditType',['À vista','Parcelado'],creditType==='parcelado'?'Parcelado':'À vista'))+
@@ -807,7 +822,7 @@ const originals=oldGroup?db.items.filter(i=>i.installmentGroup===oldGroup):[];
 if(single&&old?.installmentGroup)for(const i of db.items)if(i.installmentGroup===old.installmentGroup)i.purchaseTotal=null;
 if(oldGroup)db.items=db.items.filter(x=>x.installmentGroup!==oldGroup);
 else if(old)db.items=db.items.filter(x=>x.id!==old.id);
-const base={...(count===1?old:{}),paidAt,competence,invoiceMonth:null,purchaseTotal:null,firstTrackedInstallment:null,firstTrackedMonth:null,type:mode,description:name,origin:mode==='receita'?name:undefined,category,date,status,notes,payment,cardId,accountId,by:window.VETRA_CURRENT_SESSION?.user?.email||'Local'};
+const base={...(count===1?old:{}),paidAt,competence,invoiceMonth:null,purchaseTotal:null,firstTrackedInstallment:null,firstTrackedMonth:null,type:mode,incomeOwner:mode==='receita'?(f.get('incomeOwner')||undefined):undefined,description:name,origin:mode==='receita'?name:undefined,category,date,status,notes,payment,cardId,accountId,by:window.VETRA_CURRENT_SESSION?.user?.email||'Local'};
 if(count>1){
 const card=db.cards.find(x=>x.id===cardId);
 
