@@ -356,3 +356,31 @@ body{min-height:100dvh}button,input,select,textarea{font:inherit}
 .v2-unified-legend--confirmed{background:#e6f0ff;color:#285e9c;border:1px solid #c9ddf7}
 .v2-unified-legend--paid{background:#e6f5eb;color:#267247;border:1px solid #c8e5d0}
 @media(max-width:760px){.v2-unified-legend{justify-content:flex-start;gap:5px}.v2-unified-legend span{font-size:10px;padding:5px 7px}}
+
+/* Movimentações */
+@media(min-width:900px){
+ body .app{margin-left:64px!important;width:calc(100% - 64px)!important}
+ body .tabs{width:64px!important;padding:94px 6px 25px!important;overflow:hidden auto;transition:width .18s ease;z-index:80!important;box-sizing:border-box}
+ body .tabs:before{left:21px;content:'V'}
+ body .tabs .tab{white-space:nowrap;flex:none!important;overflow:hidden}
+ body .tabs .ico{flex:0 0 24px}
+ body .tabs [data-short]{opacity:0}
+ body .tabs:is(:hover,:has(:focus-visible)){width:235px!important;box-shadow:8px 0 22px #0001!important}
+ body .tabs:is(:hover,:has(:focus-visible)):before{content:'VETRA'}
+ body .tabs:is(:hover,:has(:focus-visible)) [data-short]{opacity:1}
+}
+.invoice button.v2-panel-top{width:100%;background:transparent;border:none;cursor:pointer;color:inherit;padding:0;text-align:left}
+.invoice button.v2-panel-top h2{flex:1}
+.invoice button[aria-expanded]:after{content:'⌄';font-size:18px}
+.invoice button[aria-expanded=true]:after{transform:rotate(180deg)}
+.invoice .v2-statement{margin-bottom:0}
+#filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+#filters input,#filters select{border:1px solid #ddd;border-radius:10px;background:white;padding:10px;color:#333;font:inherit;min-width:0;max-width:100%}
+#filters>*{flex:1 1 125px;min-width:0;font-size:13px}
+#filters label{display:flex;align-items:center;gap:5px}
+#filters input[type=search]{flex:2 1 180px}
+.inside{padding:4px 0 12px 28px;font-size:12px}
+.inside .v2-item{flex-wrap:wrap}
+#main summary{cursor:pointer;font-weight:600}
+.v2-unified-row{cursor:pointer}
+@media(max-width:600px){#filters>*{flex-basis:43%}#filters input[type=search]{flex-basis:100%}.inside{padding-left:0}.v2-buttons{flex-wrap:wrap}}
