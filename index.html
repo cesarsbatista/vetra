@@ -12,7 +12,7 @@
 window.VETRA_TEMP_LOCAL=new URLSearchParams(location.search).get('local')==='1';
 window.VETRA_CLOUD_MODE=!window.VETRA_TEMP_LOCAL;
 if(window.VETRA_CLOUD_MODE)document.getElementById('vetraGate').hidden=false;
-</script><script src="v2.js?v=3.0.3"></script>
+</script><script src="v2.js?v=3.0.4"></script>
 <script type="module" id="vetra-cloud-optional">
 if(window.VETRA_CLOUD_MODE){
 const deviceKey='vetra:device:1', manage=location.search.includes('manage=1');
