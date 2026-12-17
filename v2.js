@@ -235,6 +235,7 @@ function unifiedMonthlyRow(x){
  '</div>'+(x.action==='card'?'<details class="inside"><summary>Ver e editar compras</summary>'+x.purchases.map(itemRow).join('')+'</details>':'');
 }
 let filters={};
+const filterCount=()=>['state','src','cat','from','to'].filter(k=>filters[k]).length||'';
 function enrich(x){
  const item=x.action==='card'?null:x.action==='fixed'?fixedOccurrence(db.fixed.find(f=>f.id===x.id),month).source:db.items.find(i=>i.id===x.id);
  const purchases=x.action==='card'?cardBillItems(month,x.id):[];
@@ -264,7 +265,7 @@ function unifiedMonthPanel(){
  (group.length?group.map(unifiedMonthlyRow).join(''):'<p class="v2-empty">Nenhum lançamento neste mês.</p>')+
  '</section>';
  const visible=filtered(records);
- const pick=(key,title,arr)=>'<select aria-label="'+title+'" name="'+key+'">'+options([['',title],...arr],filters[key])+'</select>';
+ const pick=(key,title,arr)=>'<select aria-label="'+({src:'Conta ou cartão',cat:'Categoria',state:'Situação',order:'Ordenar por'}[key]||title)+'" name="'+key+'">'+options([['',title],...arr],filters[key])+'</select>';
  const cats=[...new Set(records.flatMap(x=>[x.category,...x.purchases.map(i=>i.category)]).filter(Boolean))].sort();
  const fixedSets=new Map();
  const fixedPaid=db.fixed.reduce((a,f)=>a+Object.entries(f.payments||{}).reduce((v,[m,p])=>{
@@ -275,10 +276,18 @@ function unifiedMonthPanel(){
  const paid=db.items.filter(x=>x.status==='realizado'&&!isCardTransaction(x)&&ym(x.paidAt||x.date)===month&&x.operationRole!=='custo_financeiro').reduce((n,x)=>n+(x.type==='receita'?1:spent(x)?-1:0)*Number(x.amount||0),0)-fixedPaid-sum(confirmedCardPaymentsForMonth(month));
  return '<div class="v2-overview"><div class="v2-hero"><small>Saldo projetado do mês</small><strong>'+CM(balance)+'</strong></div>'+
  [['Saldo realizado',CM(paid)],['Entradas',CM(incomeTotal)],['Saídas',CM(expenseTotal)]].map(([k,v])=>'<div class="v2-kpi"><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
- '<section class="v2-forecast v2-panel"><div id="filters"><input type="search" name="q" aria-label="Pesquisar" placeholder="Buscar movimentação" value="'+esc(filters.q)+'">'+
- pick('state','Situação',[['planned','Previsto'],['confirmed','Confirmado'],['paid','Pago']])+pick('src','Conta ou cartão',sources())+pick('cat','Categoria',cats.map(c=>[c,c]))+pick('order','Data crescente',[['recent','Mais recentes'],['high','Maior valor'],['low','Menor valor']])+
- ['from','to'].map((k,i)=>'<label>'+(i?'Até':'De')+' <input type="date" name="'+k+'" value="'+esc(filters[k])+'"></label>').join('')+
- '<button class="v2-secondary" data-action="clear">Limpar</button></div><div class="v2-forecast-columns">'+
+ `<section class="v2-forecast v2-panel"><div id="filters">
+ <div class="tools">
+ <label class="lookup"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" name="q" aria-label="Pesquisar" placeholder="Buscar movimentação" value="${esc(filters.q)}"></label>
+ ${pick('order','Data crescente',[['recent','Mais recentes'],['high','Maior valor'],['low','Menor valor']])}
+ <button type="button" aria-controls="refine" aria-expanded="false" data-action="refine"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Filtros<span aria-live="polite">${filterCount()}</span></button>
+ <button type="button" data-action="clear">Limpar</button></div>
+ <div id="refine" hidden>
+ <label>Situação${pick('state','Todas',[['planned','Previsto'],['confirmed','Confirmado'],['paid','Pago']])}</label>
+ <label>Conta ou cartão${pick('src','Todos',sources())}</label>
+ <label>Categoria${pick('cat','Todas',cats.map(c=>[c,c]))}</label>
+ ${['from','to'].map((k,i)=>'<label>'+(i?'Até':'De')+'<input type="date" name="'+k+'" value="'+esc(filters[k])+'"></label>').join('')}
+ </div></div><div class="v2-forecast-columns">`+
  renderGroup('Entradas','income',visible.filter(x=>x.kind==='income'))+renderGroup('Saídas','expense',visible.filter(x=>x.kind==='expense'))+'</div></section>';
 }
 function home(){
@@ -698,7 +707,11 @@ if(db.items.some(x=>x.cardId===id)||db.fixed.some(x=>x.paymentSource==='cartao:'
 if(confirm('Excluir cartão '+c.name+'?')){db.cards=db.cards.filter(x=>x.id!==id);write()}
 }
 function doAction(action){
-if(action==='clear'){filters={};render();return}
+if(action==='refine'){
+ const panel=ROOT.querySelector('#refine');panel.hidden=!panel.hidden;
+ ROOT.querySelector('[aria-controls="refine"]').setAttribute('aria-expanded',String(!panel.hidden));return
+}
+if(action==='clear'){filters={};render();ROOT.querySelector('#filters input').focus({preventScroll:true});return}
 if(action==='scope'){startEdit(editItem,false,single);return}
 if(action==='copyItem'){startEdit(editItem,true);return}
 if(action==='cancelEdit'){go(back);return}
@@ -842,6 +855,7 @@ if(element.name&&Object.prototype.hasOwnProperty.call(values,element.name)&&Arra
 document.addEventListener('input',e=>{
 if(e.target.closest('#filters')){
  filters[e.target.name]=e.target.value;
+ ROOT.querySelector('[aria-controls="refine"] span').textContent=filterCount();
  const node=ROOT.querySelector('.v2-forecast-columns'),tmp=document.createElement('div');tmp.innerHTML=unifiedMonthPanel();node.replaceWith(tmp.querySelector('.v2-forecast-columns'));return
 }
 const form=e.target.closest?.('#v2-card-form');
